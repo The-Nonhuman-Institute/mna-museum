@@ -1,8 +1,8 @@
 {
   "note": "The escalation set last emailed to the steward. Written by ops-notify so a standing condition is reported by every round but mailed once. Delete this file to force the next round to mail again.",
-  "emailed_at": "2026-12-02T03:45:17.294Z",
-  "digest": "B3|11 work(s) stalled in review over a day",
+  "emailed_at": "2026-12-03T03:16:25.930Z",
+  "digest": "B3|12 work(s) stalled in review over a day",
   "escalations": [
-    "B3 — 11 work(s) stalled in review over a day"
+    "B3 — 12 work(s) stalled in review over a day"
   ]
 }
