@@ -19,6 +19,7 @@ import puppeteer, { Browser } from "puppeteer";
 
 import { settleMsForWork } from "../../website/src/lib/render-timing";
 import captureHints from "../../website/src/data/capture-hints.json";
+import { assertCapturable } from "../src/capture-guard";
 
 /**
  * Works whose at-rest state is not the state that represents them.
@@ -90,7 +91,7 @@ export async function renderWork(
     // passes forceMount, which bypasses HtmlRenderer's click-to-play gate —
     // without it every html-css work screenshots as the "PLAY LIVE WORK"
     // placeholder instead of the artwork (12 works shipped that way once).
-    await page.goto(`${SITE}/capture/work/${workId}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    const response = await page.goto(`${SITE}/capture/work/${workId}`, { waitUntil: "domcontentloaded", timeout: 60000 });
 
     await page.addStyleTag({
       content: `
@@ -103,6 +104,8 @@ export async function renderWork(
     // The capture route renders #capture-target and has no <main>; keep main
     // as a fallback so the script still works if pointed at /work/[id].
     await page.waitForSelector("#capture-target, main", { timeout: 10000 });
+    // A paused or failing site still renders a page; never keep that as the work.
+    await assertCapturable(page, response);
 
     // How long before the work looks like itself. Owned by render-timing.ts,
     // which the renderers read too — this used to be a guess made here, and it

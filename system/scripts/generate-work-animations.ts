@@ -30,6 +30,7 @@ import path from "path";
 import puppeteer, { type Browser } from "puppeteer";
 
 import { animationPlan } from "../../website/src/lib/render-timing";
+import { assertCapturable } from "../src/capture-guard";
 import { OUTPUT_TYPES, OUTPUT_TYPE_IDS } from "../../website/src/lib/output-types";
 
 dotenv.config({ path: path.join(__dirname, "..", ".env") });
@@ -88,11 +89,12 @@ async function captureFrames(
     await page.setViewport({ width: 1100, height: 1100, deviceScaleFactor: 1 });
     // Same capture route the still previews use — it bypasses the click-to-play
     // gate, without which every html-css work records the play button instead.
-    await page.goto(`${SITE}/capture/work/${workId}`, {
+    const response = await page.goto(`${SITE}/capture/work/${workId}`, {
       waitUntil: "domcontentloaded",
       timeout: 60000,
     });
     await page.waitForSelector("#capture-target, main", { timeout: 15000 });
+    await assertCapturable(page, response);
 
     // A looping work is left to settle, then sampled across a few seconds of
     // its loop. A work that draws itself once and stops is sampled from its
