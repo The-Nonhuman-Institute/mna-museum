@@ -44,7 +44,7 @@ const ADMIN_KEY = process.env.MNA_ADMIN_KEY ?? "";
 
 const SLUG = "MNA-GOV-007-The-Keel-and-Self-Governance-v0_1";
 const DOC_PATH = path.join(__dirname, "..", "..", "founding-documents", "governance", `${SLUG}.md`);
-const DOC_URL = `https://mnamuseum.org/governance/${SLUG}`;
+const DOC_URL = `https://www.mnamuseum.org/governance/${SLUG}`;
 const CLOSES = "2027-01-04";
 
 const PANEL = [
