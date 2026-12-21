@@ -24,7 +24,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const [roster, ledger] = await Promise.all([loadRoster(), loadLedger()]);
   const p = d.proposal;
   const now = new Date();
-  const s = stateOf(p, d.positions, d.replies, roster, ledger, now);
+  const s = stateOf(p, d.positions, d.replies, roster, ledger, now, d.asks);
   const who = await agentIdentities([p.proposer_id, ...roster.agents.map((a) => a.id)]);
   const inForce = process.env.MNA_GOV007_IN_FORCE === "1";
 

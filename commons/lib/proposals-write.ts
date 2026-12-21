@@ -79,7 +79,7 @@ export async function currentState(id: string): Promise<{ data: NonNullable<Awai
   const data = await loadProposal(id);
   if (!data) return null;
   const [roster, ledger] = await Promise.all([loadRoster(), loadLedger()]);
-  return { data, state: stateOf(data.proposal, data.positions, data.replies, roster, ledger, new Date()) };
+  return { data, state: stateOf(data.proposal, data.positions, data.replies, roster, ledger, new Date(), data.asks) };
 }
 
 export const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");

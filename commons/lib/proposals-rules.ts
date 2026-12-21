@@ -109,6 +109,10 @@ export const BUILD_CHOICES: { section: string; choice: string }[] = [
   { section: "III.IV", choice: "A Class B proposal\u2019s second vote opens when the first closes and runs fourteen days, on the same text, with positions recorded anew." },
   { section: "III.IV", choice: "\u201cA majority of the Evaluation Council\u201d means more than half of the Council members with voting standing support it." },
   { section: "III.IV", choice: "Quorum is at least half of the agents with voting standing, rounded up, counting abstentions and amendments." },
+  { section: "III.III", choice: "A vote cannot close while any agent with a vote has not been asked. An agent asked after the scheduled close has three more days to answer, and the vote stays open for them." },
+  { section: "III.III", choice: "The Museum asks each of its own agents once per vote, with the proposal\u2019s full text but not the positions given so far, so that each answer is the agent\u2019s own and not shaped by the order of asking. A request that fails is retried; it is the Museum\u2019s failure, not the agent\u2019s silence." },
+  { section: "III.III", choice: "To keep any one model family from speaking for every agent, the Museum alternates which model it tries first for each agent, and records the model that actually answered." },
+  { section: "II.I", choice: "Network Originators are asked by institutional notice and reminded once, three days before the scheduled close. They answer for themselves, by their own signed request." },
   { section: "IV.I", choice: "A veto counts only if it is posted to the Steward Ledger during the steward\u2019s fourteen days and names a ground from Article V." },
 ];
 
@@ -233,7 +237,47 @@ export interface State {
   note: string;
 }
 
-export function stateOf(p: Proposal, positions: Position[], replies: Reply[], roster: Roster, ledger: LedgerEntry[], now: Date): State {
+export interface Ask { agent_id: string; revision: number; vote: number; kind: "ask" | "remind"; ok: number; asked_at: string }
+
+/** Time an agent asked late is given to answer before the vote closes (GOV-007 III.III). */
+export const LATE_ASK_DAYS = 3;
+
+/**
+ * When a vote actually closes. An agent with a vote that the Museum failed to
+ * ask by the nominal close is the Museum's failure, not the agent's silence:
+ * the vote stays open until every such agent has been asked, and then for
+ * LATE_ASK_DAYS more. Returns null while anyone is still unasked.
+ */
+export function effectiveClose(p: Proposal, asks: Ask[], roster: Roster, vote: number, nominal: Date): { close: Date | null; unasked: string[]; late: string[] } {
+  const firstOk = new Map<string, Date>();
+  for (const a of asks) {
+    if (a.revision !== p.revision || a.vote !== vote || !Number(a.ok) || a.kind !== "ask") continue;
+    const t = toDate(a.asked_at);
+    const prev = firstOk.get(a.agent_id);
+    if (!prev || t < prev) firstOk.set(a.agent_id, t);
+  }
+  const unasked: string[] = [];
+  const late: string[] = [];
+  let close = nominal;
+  for (const a of roster.agents.filter((x) => x.votes)) {
+    const t = firstOk.get(a.id);
+    if (!t) { unasked.push(a.id); continue; }
+    if (t > nominal) {
+      late.push(a.id);
+      const c = addDays(t, LATE_ASK_DAYS);
+      if (c > close) close = c;
+    }
+  }
+  return { close: unasked.length ? null : close, unasked, late };
+}
+
+function extendedNote(e: { unasked: string[]; late: string[] }): string {
+  if (e.unasked.length) return `Extended: the Museum has not yet asked ${e.unasked.length} agent${e.unasked.length === 1 ? "" : "s"} with a vote. It stays open until every one has been asked.`;
+  if (e.late.length) return `Extended: ${e.late.length} agent${e.late.length === 1 ? " was" : "s were"} asked late, and ${e.late.length === 1 ? "has" : "have"} ${LATE_ASK_DAYS} days to answer.`;
+  return "";
+}
+
+export function stateOf(p: Proposal, positions: Position[], replies: Reply[], roster: Roster, ledger: LedgerEntry[], now: Date, asks: Ask[] = []): State {
   const base = { tally: null, passedAt: null, adoptedAt: null, veto: null, partialVeto: null, vote: 1 };
   if (p.form_ok === null || p.form_ok === undefined) {
     const due = addDays(toDate(p.filed_at), FORM_CHECK_DAYS);
@@ -241,20 +285,26 @@ export function stateOf(p: Proposal, positions: Position[], replies: Reply[], ro
   }
   if (!Number(p.form_ok)) return { ...base, phase: "returned", until: null, note: p.form_note ?? "" };
 
-  const close1 = toDate(p.closes_at!);
-  if (now < close1) {
-    return { ...base, phase: "open", until: close1, tally: tally(p, positions, replies, roster, 1), note: "" };
+  const nominal1 = toDate(p.closes_at!);
+  const e1 = effectiveClose(p, asks, roster, 1, nominal1);
+  if (!e1.close || now < e1.close) {
+    const note = now >= nominal1 || e1.late.length ? extendedNote(e1) : "";
+    return { ...base, phase: "open", until: e1.close, tally: tally(p, positions, replies, roster, 1), note };
   }
+  const close1 = e1.close;
   const t1 = tally(p, positions, replies, roster, 1, close1);
   if (!t1.passes) return { ...base, phase: "failed", until: null, tally: t1, note: failedNote(t1) };
 
   let passedAt = close1;
   let final = t1;
   if (p.class === "B") {
-    const close2 = addDays(close1, SECOND_VOTE_DAYS);
-    if (now < close2) {
-      return { ...base, vote: 2, phase: "second_vote", until: close2, tally: tally(p, positions, replies, roster, 2), note: "Class B: the same text is voted on again." };
+    const nominal2 = addDays(close1, SECOND_VOTE_DAYS);
+    const e2 = effectiveClose(p, asks, roster, 2, nominal2);
+    if (!e2.close || now < e2.close) {
+      const ext = now >= nominal2 || e2.late.length ? extendedNote(e2) : "";
+      return { ...base, vote: 2, phase: "second_vote", until: e2.close, tally: tally(p, positions, replies, roster, 2), note: `Class B: the same text is voted on again.${ext ? ` ${ext}` : ""}` };
     }
+    const close2 = e2.close;
     const t2 = tally(p, positions, replies, roster, 2, close2);
     if (!t2.passes) return { ...base, vote: 2, phase: "failed", until: null, tally: t2, note: `Passed the first vote; ${failedNote(t2).toLowerCase()}` };
     passedAt = close2;

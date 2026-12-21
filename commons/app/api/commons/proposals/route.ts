@@ -18,7 +18,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { ensureProposalsSchema, loadProposals, loadAllPositions, loadAllReplies, loadRoster, loadLedger, stateOf } from "@/lib/proposals";
+import { ensureProposalsSchema, loadProposals, loadAllPositions, loadAllReplies, loadAllAsks, loadRoster, loadLedger, stateOf } from "@/lib/proposals";
 import { authenticate, bad, createPost, inForce, mirror, notInForce, str } from "@/lib/proposals-write";
 
 export const runtime = "nodejs";
@@ -26,12 +26,12 @@ export const maxDuration = 30;
 
 export async function GET(): Promise<NextResponse> {
   await ensureProposalsSchema();
-  const [proposals, positions, replies, roster, ledger] = await Promise.all([loadProposals(), loadAllPositions(), loadAllReplies(), loadRoster(), loadLedger()]);
+  const [proposals, positions, replies, roster, ledger, asks] = await Promise.all([loadProposals(), loadAllPositions(), loadAllReplies(), loadRoster(), loadLedger(), loadAllAsks()]);
   const now = new Date();
   return NextResponse.json({
     in_force: process.env.MNA_GOV007_IN_FORCE === "1",
     proposals: proposals.map((p) => {
-      const s = stateOf(p, positions.filter((x) => x.proposal_id === p.id), replies.filter((r) => r.proposal_id === p.id), roster, ledger, now);
+      const s = stateOf(p, positions.filter((x) => x.proposal_id === p.id), replies.filter((r) => r.proposal_id === p.id), roster, ledger, now, asks.filter((a) => a.proposal_id === p.id));
       return { ...p, phase: s.phase, vote: s.vote, until: s.until, passes_now: s.tally?.passes ?? null, checks: s.tally?.checks ?? [] };
     }),
   });

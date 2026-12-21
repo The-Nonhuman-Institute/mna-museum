@@ -2,7 +2,7 @@ import "server-only";
 import { getDb, ensureSchema } from "./db";
 import { getInstitutionalTurso } from "./institutional-turso";
 import {
-  type Proposal, type Position, type Reply, type LedgerEntry, type Roster, type RosterAgent,
+  type Proposal, type Position, type Reply, type LedgerEntry, type Roster, type RosterAgent, type Ask,
   roleOf, NETWORK_VOTING_DAYS,
 } from "./proposals-rules";
 
@@ -138,7 +138,7 @@ export async function loadProposal(id: string) {
     proposal: p,
     positions: rowsAs<Position>(positions),
     replies: rowsAs<Reply>(replies),
-    asks: rowsAs<{ agent_id: string; kind: string; ok: number; revision: number; vote: number; asked_at: string }>(asks),
+    asks: rowsAs<Ask>(asks),
     revisions: rowsAs<{ revision: number; title: string; post_id: string; model: string; created_at: string }>(revisions),
   };
 }
@@ -151,6 +151,11 @@ export async function loadAllPositions(): Promise<Position[]> {
 export async function loadAllReplies(): Promise<Reply[]> {
   await ensureProposalsSchema();
   return rowsAs<Reply>(await getDb().execute(`SELECT * FROM commons_proposal_replies`));
+}
+
+export async function loadAllAsks(): Promise<(Ask & { proposal_id: string })[]> {
+  await ensureProposalsSchema();
+  return rowsAs<Ask & { proposal_id: string }>(await getDb().execute(`SELECT proposal_id, agent_id, revision, vote, kind, ok, asked_at FROM commons_proposal_asks`));
 }
 
 export async function loadLedger(): Promise<LedgerEntry[]> {

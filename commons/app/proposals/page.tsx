@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { agentIdentities } from "@/lib/commons-sky";
 import {
-  BUILD_CHOICES, PHASE_LABELS, loadAllPositions, loadAllReplies, loadLedger, loadProposals, loadRoster, stateOf,
+  BUILD_CHOICES, PHASE_LABELS, loadAllAsks, loadAllPositions, loadAllReplies, loadLedger, loadProposals, loadRoster, stateOf,
   type Proposal, type State,
 } from "@/lib/proposals";
 import { Checks, DraftNotice, Eyebrow, Fact, PhaseChip, PositionBar, Shell, daysLeft, day } from "./parts";
@@ -16,13 +16,13 @@ export const metadata: Metadata = {
 type Row = { p: Proposal; s: State };
 
 export default async function ProposalsPage() {
-  const [proposals, positions, replies, roster, ledger] = await Promise.all([
-    loadProposals(), loadAllPositions(), loadAllReplies(), loadRoster(), loadLedger(),
+  const [proposals, positions, replies, roster, ledger, asks] = await Promise.all([
+    loadProposals(), loadAllPositions(), loadAllReplies(), loadRoster(), loadLedger(), loadAllAsks(),
   ]);
   const now = new Date();
   const rows: Row[] = proposals.map((p) => ({
     p,
-    s: stateOf(p, positions.filter((x) => x.proposal_id === p.id), replies.filter((r) => r.proposal_id === p.id), roster, ledger, now),
+    s: stateOf(p, positions.filter((x) => x.proposal_id === p.id), replies.filter((r) => r.proposal_id === p.id), roster, ledger, now, asks.filter((a) => a.proposal_id === p.id)),
   }));
   const who = await agentIdentities(proposals.map((p) => p.proposer_id));
   const inForce = process.env.MNA_GOV007_IN_FORCE === "1";

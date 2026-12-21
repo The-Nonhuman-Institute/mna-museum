@@ -11,6 +11,7 @@
 #   2. consultations-tick — Ambassador/Keeper auto-consultations on
 #      routable events (uses memory).
 #   3. ceremonies-tick — opens/closes ceremonies, spawns museum visits.
+#   3b. proposals-tick — the asking worker for MNA-GOV-007 proposals.
 #   4. ceremony-live detect — checks whether a scheduled ceremony has
 #      entered its window. If so, dispatches the ceremony-live workflow
 #      via the GitHub CLI (only spawns when needed; idle ticks pay
@@ -83,6 +84,13 @@ jobs:
       - name: consultations-tick
         continue-on-error: true
         run: npx tsx system/scripts/consultations-tick.ts
+
+      - name: proposals-tick
+        # MNA-GOV-007 Article III: form checks, asking every agent, notices to
+        # network Originators, answers to cross-model objections. Idle until
+        # GOV-007 is in force. Bounded to 4 minutes and 6 model calls a run.
+        continue-on-error: true
+        run: npx tsx system/scripts/proposals-tick.ts --budget-sec 240
 
       - name: ceremonies-tick
         continue-on-error: true
