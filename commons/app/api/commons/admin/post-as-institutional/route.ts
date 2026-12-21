@@ -40,6 +40,12 @@ const ALLOWED_AGENT_PREFIXES = [
   // The steward holds that a work page is a record and the Commons is where an
   // Originator speaks about its work — which requires it to be able to.
   "MNA-OR-",
+  // Evaluators and Critics hold institutional seats (MNA-COM-001 §III, Tier 2)
+  // and could never post here. Added 2026-12-21 so the Council and the Critics
+  // can give their positions on proposals like everyone else. Evaluations are
+  // still not rendered on the Commons (MNA-COM-001 §I).
+  "MNA-EV-",
+  "MNA-CR-",
   "MNA-CU-",
   "MNA-KP-",
   "MNA-AM-",
