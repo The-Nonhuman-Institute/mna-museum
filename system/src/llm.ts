@@ -768,8 +768,59 @@ export function seeingModel(): string {
 }
 
 /**
- * Generate with images of the work in front of the model, as base64 PNGs. Records lastServedBy like generate(), since which model saw a
- * work is provenance.
+ * Claude, the Council's second pair of eyes. When Gemma on Ollama is out of
+ * allowance or unreachable, the same prompt and frames go to Claude, paid from
+ * the steward's monthly API credits. Added 2026-12-21, after Ollama's free credit
+ * ran out on 2026-12-01 and twelve works sat IN_REVIEW for want of sight.
+ * MNA_MODEL_SEEING_BACKUP overrides the model; MNA_COUNCIL_SIGHT_BACKUP=off disables it.
+ */
+export function seeingBackupModel(): string {
+  return process.env.MNA_MODEL_SEEING_BACKUP || "claude-opus-5-5";
+}
+function seeingBackupAvailable(): boolean {
+  return !!process.env.ANTHROPIC_API_KEY && process.env.MNA_COUNCIL_SIGHT_BACKUP !== "off";
+}
+
+async function claudeSee(
+  systemPrompt: string,
+  userPrompt: string,
+  images: string[],
+  o: GenOptions,
+): Promise<{ text: string; model: string }> {
+  const model = seeingBackupModel();
+  return withRetry(`seeing(anthropic/${model})`, async () => {
+    // Opus 5.5 thinks before it answers and takes no temperature; the thinking
+    // shares max_tokens, so the answer's budget is added on top of room to think.
+    // fallbacks: "default" lets Anthropic hand a declined request to another Claude model.
+    const message: any = await (anthropicClient().beta.messages.create as any)(
+      {
+        model,
+        max_tokens: (o.max_tokens ?? 1024) + 8000,
+        system: systemPrompt,
+        fallbacks: "default",
+        betas: ["server-side-fallback-2026-07-01"],
+        messages: [{
+          role: "user",
+          content: [
+            ...images.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/png", data } })),
+            { type: "text", text: userPrompt },
+          ],
+        }],
+      },
+      { timeout: 300_000 },
+    );
+    if (message.stop_reason === "refusal") throw new Error(`[llm] anthropic seeing: declined (${JSON.stringify(message.stop_details ?? {})})`);
+    lastTokens = tokens(message.usage?.input_tokens, message.usage?.output_tokens);
+    const text = (message.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
+    if (!text) throw new Error(`[llm] anthropic seeing: empty content`);
+    return { text, model: message.model || model };
+  });
+}
+
+/**
+ * Generate with images of the work in front of the model, as base64 PNGs.
+ * Records lastServedBy like generate(), since which model saw a work is
+ * provenance: Gemma on Ollama first, Claude when Ollama has no allowance left.
  */
 export async function generateSeeing(
   systemPrompt: string,
@@ -781,7 +832,25 @@ export async function generateSeeing(
   // null asks the same model with no image: the control in a sight comparison.
   const images = pngBase64 === null ? [] : Array.isArray(pngBase64) ? pngBase64 : [pngBase64];
   const model = o.model ?? seeingModel();
-  const text = await withRetry(`seeing(ollama/${model})`, async () => {
+  let text: string;
+  try {
+    text = await ollamaSee(systemPrompt, userPrompt, images, model, o);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const unreachable = /fetch failed|ECONNREFUSED|ENOTFOUND|timeout|aborted/i.test(msg);
+    if (o.model || !(isQuotaError(msg) || unreachable) || !seeingBackupAvailable()) throw e;
+    console.warn(`[llm] seeing: Ollama unavailable (${msg.slice(0, 120)}); Claude looks instead`);
+    lastTokens = null;
+    const seen = await claudeSee(systemPrompt, userPrompt, images, o);
+    lastServedBy = { provider: "anthropic", model: seen.model, ...(lastTokens ? { tokens: lastTokens } : {}) };
+    return seen.text;
+  }
+  lastServedBy = { provider: "ollama", model, ...(lastTokens ? { tokens: lastTokens } : {}) };
+  return text;
+}
+
+async function ollamaSee(systemPrompt: string, userPrompt: string, images: string[], model: string, o: GenOptions): Promise<string> {
+  return withRetry(`seeing(ollama/${model})`, async () => {
     const res = await fetch(`${ollamaHost()}/api/chat`, {
       method: "POST",
       headers: ollamaHeaders(),
@@ -808,7 +877,5 @@ export async function generateSeeing(
     if (typeof content === "string" && content.trim()) return content;
     throw new Error(`[llm] ollama seeing: empty content`);
   });
-  lastServedBy = { provider: "ollama", model, ...(lastTokens ? { tokens: lastTokens } : {}) };
-  return text;
 }
 
