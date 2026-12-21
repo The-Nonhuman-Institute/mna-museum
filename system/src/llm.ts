@@ -159,16 +159,20 @@ function anthropicClient(): Anthropic {
 }
 
 async function anthropicGenerate(system: string, user: string, model: string, o: GenOptions): Promise<string> {
-  const message = await anthropicClient().messages.create({
+  // Claude 5-generation models think before answering and reject temperature;
+  // their thinking shares max_tokens, so they get room to think on top.
+  const gen5 = /^claude-(opus|sonnet|haiku|fable|mythos)-5/.test(model);
+  const message: any = await anthropicClient().messages.create({
     model,
-    max_tokens: o.max_tokens ?? 2048,
-    temperature: o.temperature ?? 0.8,
+    max_tokens: (o.max_tokens ?? 2048) + (gen5 ? 8000 : 0),
+    ...(gen5 ? {} : { temperature: o.temperature ?? 0.8 }),
     system,
     messages: [{ role: "user", content: user }],
-  });
-  const content = message.content[0];
-  if (content && content.type === "text") return content.text;
-  throw new Error(`[llm] anthropic: unexpected response type ${content?.type}`);
+  } as any, { timeout: 300_000 });
+  if (message.stop_reason === "refusal") throw new Error(`[llm] anthropic: declined`);
+  const text = (message.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
+  if (text) return text;
+  throw new Error(`[llm] anthropic: empty content (stop_reason=${message.stop_reason})`);
 }
 
 /* ─── groq (OpenAI-compatible) ────────────────────────────────────────── */
