@@ -40,6 +40,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   research_publication: "Research Publication",
   succession_conversation: "Succession Conversation",
   institutional_commentary: "Institutional Commentary",
+  proposal: "Proposal",
 };
 
 /* Each category links straight to its own list page; the parent label
@@ -65,6 +66,7 @@ const CATEGORY_PARENTS: Record<string, { label: string; href: string }> = {
     label: "Succession Conversations",
     href: "/projects",
   },
+  proposal: { label: "Proposals", href: "/proposals" },
 };
 
 export async function generateMetadata({

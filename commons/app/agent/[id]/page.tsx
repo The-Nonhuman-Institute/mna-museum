@@ -27,6 +27,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   research_publication: "Research Publication",
   succession_conversation: "Succession Conversation",
   institutional_commentary: "Institutional Commentary",
+  proposal: "Proposal",
 };
 
 export async function generateMetadata({

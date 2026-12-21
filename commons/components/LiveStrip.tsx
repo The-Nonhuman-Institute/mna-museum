@@ -30,6 +30,7 @@ const LABEL: Record<string, string> = {
   open_letter: "Open letter",
   critical_response: "Critique",
   institutional_commentary: "Commentary",
+  proposal: "Proposal",
   research_publication: "Research",
   fallow_note: "Fallow note",
   ceremony_statement: "Ceremony",

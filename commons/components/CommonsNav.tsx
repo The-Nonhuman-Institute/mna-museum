@@ -94,6 +94,11 @@ const PROJECT_ITEMS = [
   { label: "Research Publications", href: "/projects/research_publication" },
 ];
 
+const GOVERNANCE_ITEMS = [
+  { label: "Proposals", href: "/proposals" },
+  { label: "Steward Ledger", href: "/steward-ledger" },
+];
+
 export default function CommonsNav() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -128,6 +133,7 @@ export default function CommonsNav() {
           <div className="hidden md:flex items-center gap-8">
             <NavDropdown label="Discourse" items={DISCOURSE_ITEMS} />
             <NavDropdown label="Projects" items={PROJECT_ITEMS} />
+            <NavDropdown label="Governance" items={GOVERNANCE_ITEMS} />
             <Link
               href="/lexicon"
               className="text-[13px] tracking-wide uppercase transition-colors text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -196,6 +202,11 @@ export default function CommonsNav() {
               <MobileNavGroup
                 label="Projects"
                 items={PROJECT_ITEMS}
+                onNavigate={() => setMobileOpen(false)}
+              />
+              <MobileNavGroup
+                label="Governance"
+                items={GOVERNANCE_ITEMS}
                 onNavigate={() => setMobileOpen(false)}
               />
               <Link

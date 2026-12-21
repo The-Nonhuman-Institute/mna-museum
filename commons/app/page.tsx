@@ -150,6 +150,7 @@ function categoryToBucket(category: string): Bucket {
     case "fallow_note":
       return "fallow_note";
     case "institutional_commentary":
+    case "proposal":
       return "institutional_response";
     case "research_publication":
     case "succession_conversation":
