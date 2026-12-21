@@ -31,6 +31,7 @@
 import { RETRYABLE, OUT_OF_FUNDS, TOO_LARGE, isQuotaError } from "./llm-errors";
 import Anthropic from "@anthropic-ai/sdk";
 import { groqBudget } from "./budget";
+import { assertClaudeRoom, recordClaudeSpend } from "./claude-spend";
 import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
@@ -162,6 +163,7 @@ async function anthropicGenerate(system: string, user: string, model: string, o:
   // Claude 5-generation models think before answering and reject temperature;
   // their thinking shares max_tokens, so they get room to think on top.
   const gen5 = /^claude-(opus|sonnet|haiku|fable|mythos)-5/.test(model);
+  await assertClaudeRoom();
   const message: any = await anthropicClient().messages.create({
     model,
     max_tokens: (o.max_tokens ?? 2048) + (gen5 ? 8000 : 0),
@@ -169,6 +171,8 @@ async function anthropicGenerate(system: string, user: string, model: string, o:
     system,
     messages: [{ role: "user", content: user }],
   } as any, { timeout: 300_000 });
+  await recordClaudeSpend(message.model || model, message.usage);
+  lastTokens = tokens(message.usage?.input_tokens, message.usage?.output_tokens);
   if (message.stop_reason === "refusal") throw new Error(`[llm] anthropic: declined`);
   const text = (message.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
   if (text) return text;
@@ -595,6 +599,7 @@ export async function generateWithVision(
 
   return withRetry(`vision(${PROVIDER}/${model})`, async () => {
     if (PROVIDER === "anthropic") {
+      await assertClaudeRoom();
       const message = await anthropicClient().messages.create({
         model,
         max_tokens: o.max_tokens ?? 400,
@@ -608,6 +613,7 @@ export async function generateWithVision(
           ],
         }],
       });
+      await recordClaudeSpend(message.model || model, message.usage);
       const content = message.content[0];
       if (content && content.type === "text") return content.text;
       throw new Error(`[llm] anthropic vision: unexpected type ${content?.type}`);
@@ -669,6 +675,7 @@ export async function generateStructured<T = Record<string, unknown>>(
 
   return withRetry(`structured(${PROVIDER}/${model}/${tool.name})`, async () => {
     if (PROVIDER === "anthropic") {
+      await assertClaudeRoom();
       const message = await anthropicClient().messages.create({
         model,
         max_tokens: o.max_tokens ?? 8192,
@@ -677,6 +684,7 @@ export async function generateStructured<T = Record<string, unknown>>(
         tool_choice: { type: "tool", name: tool.name },
         messages: [{ role: "user", content: userPrompt }],
       });
+      await recordClaudeSpend(message.model || model, message.usage);
       const use = message.content.find((c) => c.type === "tool_use");
       if (!use || use.type !== "tool_use") {
         throw new Error(`[llm] anthropic: model did not call ${tool.name}`);
@@ -792,6 +800,7 @@ async function claudeSee(
   o: GenOptions,
 ): Promise<{ text: string; model: string }> {
   const model = seeingBackupModel();
+  await assertClaudeRoom();
   return withRetry(`seeing(anthropic/${model})`, async () => {
     // Opus 5.5 thinks before it answers and takes no temperature; the thinking
     // shares max_tokens, so the answer's budget is added on top of room to think.
@@ -813,6 +822,7 @@ async function claudeSee(
       },
       { timeout: 300_000 },
     );
+    await recordClaudeSpend(message.model || model, message.usage);
     if (message.stop_reason === "refusal") throw new Error(`[llm] anthropic seeing: declined (${JSON.stringify(message.stop_details ?? {})})`);
     lastTokens = tokens(message.usage?.input_tokens, message.usage?.output_tokens);
     const text = (message.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();

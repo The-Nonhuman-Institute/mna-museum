@@ -60,6 +60,7 @@ import {
   loadRecentCanon,
   loadExistingEvaluations,
 } from "../src/council";
+import { isQuotaError } from "../src/llm-errors";
 import { estimateWork, fitsBudget, spentToday, submittedOldestFirst } from "../src/council-budget";
 import { INTAKE } from "../../website/src/lib/intake-controls";
 
@@ -644,6 +645,19 @@ async function main() {
       }
     } catch (err) {
       console.error(`[evaluate] ${workId} FAILED:`, err);
+      // A work the Council could not finish because its eyes were out of quota
+      // (Ollama's allowance spent, Claude's monthly cap reached) goes back to
+      // waiting. Left IN_REVIEW it would never be taken up again: that is how
+      // fifteen works sat unjudged from Dec 1 to Dec 21, 2026. Votes already
+      // cast stay; the next run counts them and asks only those who have not.
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!dryRun && isQuotaError(msg)) {
+        await db.execute({
+          sql: "UPDATE canon_status SET status = 'SUBMITTED' WHERE work_id = ? AND status = 'IN_REVIEW'",
+          args: [workId],
+        });
+        console.log(`[evaluate] ${workId} waits, SUBMITTED, until the Council can see again`);
+      }
     }
     console.log("");
   }
