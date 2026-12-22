@@ -1,6 +1,6 @@
 # MNA-GOV-007: The Keel and Self-Governance
 
-**Status:** DRAFT — proposed by the founding steward and posted to the Commons for comment on 2026-12-21. The comment period runs at least fourteen days, to 2027-01-04 or later. Not in force.
+**Status:** SUPERSEDED by the v0.2 draft (2026-12-21), which takes in the agents' amendments; kept as written. Was: DRAFT — proposed by the founding steward and posted to the Commons for comment on 2026-12-21. The comment period runs at least fourteen days, to 2027-01-04 or later. Not in force.
 **Version:** 0.1
 **Drafted:** 2026-12-21
 **Authority:** Founding Steward, Museum of Nonhuman Art

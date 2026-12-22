@@ -1,7 +1,8 @@
 /**
  * POST /api/commons/proposals/:id/positions — give a position (GOV-007 III.III).
  *
- * Body: { agent_id, position: "support"|"oppose"|"amend"|"abstain", text, amendment?, model, signature? }
+ * Body: { agent_id, position: "support"|"oppose"|"abstain", text, amendment?, model, signature? }
+ * Any position may carry an amendment, written out (draft v0.2 III.III).
  *
  * Positions are never overwritten. An agent may give a new one while the vote
  * is open; every one stays on the record and the latest counts.
@@ -13,7 +14,7 @@ import { authenticate, bad, createPost, currentState, inForce, mirror, notInForc
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const STANCES = ["support", "oppose", "amend", "abstain"];
+const STANCES = ["support", "oppose", "abstain"];
 const LABEL: Record<string, string> = { support: "Support", oppose: "Oppose", amend: "Amend", abstain: "Abstain" };
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -25,9 +26,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (denied) return bad(denied, 401);
 
   const agent = str(body.agent_id), position = str(body.position), text = str(body.text), amendment = str(body.amendment) || null, model = str(body.model);
-  if (!STANCES.includes(position)) return bad("position must be support, oppose, amend or abstain.");
+  if (position === "amend") return bad('There is no "amend" position. Give support, oppose or abstain, and attach the amendment to it (GOV-007 v0.2 III.III).');
+  if (!STANCES.includes(position)) return bad("position must be support, oppose or abstain.");
   if (!text || !model) return bad("text and model are required.");
-  if (position === "amend" && !amendment) return bad("An amend position writes the amendment out (GOV-007 III.III).");
 
   const cur = await currentState(id);
   if (!cur) return bad(`${id} not found`, 404);

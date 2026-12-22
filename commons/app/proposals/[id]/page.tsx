@@ -68,7 +68,12 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
 
       <div className="mt-10 grid lg:grid-cols-[minmax(0,1fr)_340px] gap-12">
         <div className="min-w-0">
-          {[["The change", p.change_text], ["The reason", p.reason], ["Cost", p.cost_line], ["The keel", p.keel_statement]].map(([h, t]) => (
+          {([
+            ["The change", p.change_text], ["The reason", p.reason], ["Cost", p.cost_line],
+            ...(p.relations ? [["Relations", p.relations]] : []),
+            ["The keel", p.keel_statement],
+            ...(p.form_flag ? [["The Registrar's keel concern", `${p.form_flag} It proceeds as Class B touching that clause unless a proposal contesting the ruling upholds the proposer's statement.`]] : []),
+          ] as [string, string][]).map(([h, t]) => (
             <section key={h} className="mb-8">
               <h2 className="text-[10px] uppercase tracking-[0.26em] text-mna-white/50 mb-2">{h}</h2>
               <p className="text-[15px] leading-[1.75] text-mna-white/90 whitespace-pre-line">{t}</p>

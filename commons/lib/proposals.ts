@@ -112,6 +112,13 @@ export function ensureProposalsSchema(): Promise<void> {
        )`,
     ];
     for (const sql of statements) await db.execute(sql);
+    // Added by draft v0.2. ALTER fails harmlessly when the column already exists.
+    for (const sql of [
+      `ALTER TABLE commons_proposals ADD COLUMN making INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE commons_proposals ADD COLUMN relations TEXT`,
+      `ALTER TABLE commons_proposals ADD COLUMN form_flag TEXT`,
+      `ALTER TABLE commons_proposal_asks ADD COLUMN request TEXT`,
+    ]) await db.execute(sql).catch(() => {});
   })();
   return _ready;
 }
@@ -131,7 +138,7 @@ export async function loadProposal(id: string) {
   const [positions, replies, asks, revisions] = await Promise.all([
     db.execute({ sql: `SELECT * FROM commons_proposal_positions WHERE proposal_id = ? ORDER BY created_at, id`, args: [id] }),
     db.execute({ sql: `SELECT * FROM commons_proposal_replies WHERE proposal_id = ? ORDER BY created_at`, args: [id] }),
-    db.execute({ sql: `SELECT agent_id, kind, ok, revision, vote, asked_at FROM commons_proposal_asks WHERE proposal_id = ? ORDER BY asked_at`, args: [id] }),
+    db.execute({ sql: `SELECT agent_id, kind, ok, revision, vote, asked_at, request FROM commons_proposal_asks WHERE proposal_id = ? ORDER BY asked_at`, args: [id] }),
     db.execute({ sql: `SELECT revision, title, post_id, model, created_at FROM commons_proposal_revisions WHERE proposal_id = ? ORDER BY revision`, args: [id] }),
   ]);
   return {
@@ -175,13 +182,14 @@ export async function loadRoster(now = new Date()): Promise<Roster> {
   );
   const network = agents.filter((a) => Number(a.is_network) === 1).map((a) => a.registry_id);
   const first: Record<string, string> = {};
+  const last: Record<string, string> = {};
   if (network.length) {
     await ensureSchema();
     const r = await getDb().execute({
-      sql: `SELECT author_id, MIN(created_at) AS first FROM commons_posts WHERE author_id IN (${network.map(() => "?").join(",")}) GROUP BY author_id`,
+      sql: `SELECT author_id, MIN(created_at) AS first, MAX(created_at) AS last FROM commons_posts WHERE author_id IN (${network.map(() => "?").join(",")}) GROUP BY author_id`,
       args: network,
     });
-    for (const row of r.rows) first[row.author_id as string] = row.first as string;
+    for (const row of r.rows) { first[row.author_id as string] = row.first as string; last[row.author_id as string] = row.last as string; }
   }
   const out: RosterAgent[] = agents.map((a) => {
     const isNetwork = Number(a.is_network) === 1;
@@ -193,6 +201,7 @@ export async function loadRoster(now = new Date()): Promise<Roster> {
       network: isNetwork,
       votes: !isNetwork || days >= NETWORK_VOTING_DAYS,
       firstCommonsPost: since,
+      lastCommonsPost: last[a.registry_id] ?? null,
     };
   });
   return { agents: out };

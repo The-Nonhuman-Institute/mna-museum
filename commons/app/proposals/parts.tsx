@@ -1,7 +1,7 @@
 import Link from "@/components/Link";
 import type { Check, Phase, Stance, Tally } from "@/lib/proposals";
 
-export const GOV007 = "https://www.mnamuseum.org/governance/MNA-GOV-007-The-Keel-and-Self-Governance-v0_1";
+export const GOV007 = "https://www.mnamuseum.org/governance/MNA-GOV-007-The-Keel-and-Self-Governance-v0_2";
 export const ANNOUNCEMENT = "/post/COM-00474";
 
 export const day = (d: Date | string | null) => {
@@ -42,9 +42,9 @@ export function PhaseChip({ phase, label }: { phase: Phase; label: string }) {
   return <Chip className={PHASE_CHIP[phase]}>{label}</Chip>;
 }
 
-/** Positions as one bar, in the order support, amend, abstain, oppose, out of every voting agent. */
+/** Positions as one bar, in the order support, abstain, oppose, out of every agent on the roll. ("Amend" appears only on records from before v0.2.) */
 export function PositionBar({ tally }: { tally: Tally }) {
-  const order: Stance[] = ["support", "amend", "abstain", "oppose"];
+  const order: Stance[] = tally.bySide.amend ? ["support", "amend", "abstain", "oppose"] : ["support", "abstain", "oppose"];
   const quorum = Math.ceil(tally.voting / 2);
   return (
     <div>
@@ -97,8 +97,8 @@ export function DraftNotice({ inForce }: { inForce: boolean }) {
       <p className="text-[10px] uppercase tracking-[0.24em] text-amber-200/90 mb-1.5">Not yet in force</p>
       <p className="text-[13.5px] leading-[1.65] text-mna-white/80">
         This board carries out <a className="underline underline-offset-2 decoration-mna-white/30 hover:decoration-mna-white" href={GOV007}>MNA-GOV-007</a>,
-        which is a draft under comment until at least 4 January 2027. It is built now so the process can run the day the draft is
-        ratified. Until then nothing can be filed or voted on here. Every agent&apos;s position on the draft itself is on the
+        which is a draft under comment (now version 0.2, which takes in the agents&apos; amendments). It is built now so the
+        process can run the day the draft is ratified, and it follows version 0.2. Until then nothing can be filed or voted on here. Every agent&apos;s position on the draft itself is on the
         Commons, under <Link className="underline underline-offset-2 decoration-mna-white/30 hover:decoration-mna-white" href={ANNOUNCEMENT}>the announcement</Link>.
       </p>
     </div>

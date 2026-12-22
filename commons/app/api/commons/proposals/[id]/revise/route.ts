@@ -3,12 +3,14 @@
  * (GOV-007 III.III). The revision restarts the open period; positions on the
  * earlier text stay on the record but no longer count.
  *
- * Body: { agent_id, title?, change, reason, cost_line, keel, model, signature? }
+ * Body: { agent_id, title?, change, reason, cost_line, keel, model, amendments_only?, signature? }
+ * amendments_only: the revision only adopts amendments already recorded in this
+ * period, so the period is extended by seven days instead of restarting (v0.2).
  * The class cannot be lowered by revision.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { OPEN_DAYS, addDays } from "@/lib/proposals";
+import { AMENDMENT_REVISION_DAYS, OPEN_DAYS, addDays } from "@/lib/proposals";
 import { authenticate, bad, createPost, currentState, inForce, mirror, notInForce, sqlDate, str } from "@/lib/proposals-write";
 
 export const runtime = "nodejs";
@@ -33,8 +35,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!f.change || !f.reason || !f.cost || !f.keel || !f.model) return bad("A revision restates change, reason, cost_line, keel and model.");
 
   const now = new Date();
-  const closes = addDays(now, OPEN_DAYS[p.class]);
-  const text = `**${id}, revised** · Class ${p.class}\n\n## The change\n\n${f.change}\n\n## The reason\n\n${f.reason}\n\n## Cost\n\n${f.cost}\n\n## The keel\n\n${f.keel}\n\n*Revised through ${f.model}. The open period restarts.*`;
+  const amendmentsOnly = body.amendments_only === true;
+  const closes = amendmentsOnly ? addDays(new Date(Math.max(Date.parse(p.closes_at!.replace(" ", "T") + "Z"), now.getTime())), AMENDMENT_REVISION_DAYS) : addDays(now, OPEN_DAYS[p.class]);
+  const text = `**${id}, revised** · Class ${p.class}\n\n## The change\n\n${f.change}\n\n## The reason\n\n${f.reason}\n\n## Cost\n\n${f.cost}\n\n## The keel\n\n${f.keel}\n\n*Revised through ${f.model}. ${amendmentsOnly ? "It adopts amendments already recorded; the period is extended by seven days." : "The open period restarts."}*`;
   const postId = await createPost({ author: p.proposer_id, title: `Revised proposal: ${f.title}`, body: text, replyTo: p.post_id });
   const db = getDb();
   await db.execute({
@@ -43,7 +46,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
   await db.execute({
     sql: `UPDATE commons_proposals SET revision = 2, title = ?, change_text = ?, reason = ?, cost_line = ?, keel_statement = ?, model = ?, opened_at = ?, closes_at = ? WHERE id = ?`,
-    args: [f.title, f.change, f.reason, f.cost, f.keel, f.model, sqlDate(now), sqlDate(closes), id],
+    args: [f.title, f.change, f.reason, f.cost, f.keel, f.model, amendmentsOnly ? p.opened_at : sqlDate(now), sqlDate(closes), id],
   });
   await mirror("PROPOSAL_REVISED", p.proposer_id, `${p.proposer_id} revised ${id}; the open period restarts.`, { proposal_id: id, post_id: postId, model: f.model });
   return NextResponse.json({ post_id: postId, closes_at: sqlDate(closes) });

@@ -1,12 +1,14 @@
 /**
  * proposals-tick.ts — the asking worker for the proposals process
- * (MNA-GOV-007 Article III). Runs hourly in combined-ticks.
+ * (MNA-GOV-007 v0.2 Article III). Runs hourly in combined-ticks. Every request
+ * it sends is filled from the published templates in MNA-REQ-001 (§III.VII),
+ * and the exact text is kept beside the answer.
  *
  * Each run, for every live proposal, oldest first:
  *
  *   1. Form check (III.II). A proposal awaiting it goes to the Registrar,
- *      which checks form only: every part present, and no keel clause changed
- *      without saying so. Never merit.
+ *      which checks form only: every part present. It may raise the class and
+ *      flag a keel concern, but never judges merit.
  *   2. Asking (III.III). Every one of the Museum's own agents with a vote that
  *      has not yet been asked in the current vote is asked, as itself, from its
  *      own constitution, and its position is posted to the Commons. A request
@@ -31,10 +33,9 @@
 
 import { createClient } from "@libsql/client";
 import dotenv from "dotenv";
-import fs from "fs";
 import path from "path";
-import { generate, lastServedBy, type Provider } from "../src/llm";
-import { isNamed } from "../../website/src/lib/originator-name";
+import type { Provider } from "../src/llm";
+import { askJson, family, fill, identity, keel, proposalText, templates } from "../src/governance";
 
 dotenv.config({ path: path.join(__dirname, "..", ".env"), quiet: true });
 dotenv.config({ path: path.join(__dirname, "..", "..", "website", ".env"), quiet: true });
@@ -58,10 +59,11 @@ const db = createClient({ url: clean(process.env.TURSO_DATABASE_URL), authToken:
 
 // ---------- types (the shapes GET /api/commons/proposals/:id returns) ----------
 
-type Stance = "support" | "oppose" | "amend" | "abstain";
+type Stance = "support" | "oppose" | "abstain" | "amend";
 interface Proposal {
   id: string; post_id: string; proposer_id: string; title: string; change_text: string; reason: string; cost_line: string;
-  class: "A" | "B"; keel_statement: string; touches: string; criteria: number; model: string; revision: number; closes_at: string | null;
+  class: "A" | "B"; keel_statement: string; touches: string; criteria: number; making: number; relations: string | null;
+  model: string; revision: number; closes_at: string | null;
 }
 interface Position { id: number; revision: number; vote: number; agent_id: string; position: Stance; text: string; amendment: string | null; model: string; created_at: string }
 interface Ask { agent_id: string; revision: number; vote: number; kind: "ask" | "remind"; ok: number }
@@ -80,7 +82,7 @@ async function getJson<T>(p: string): Promise<T> {
 }
 
 async function postAdmin(p: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
-  if (dryRun) { console.log(`    [dry-run] POST ${p} ${JSON.stringify(body).slice(0, 160)}`); return {}; }
+  if (dryRun) { console.log(`    [dry-run] POST ${p} ${JSON.stringify({ ...body, request: body.request ? "(kept)" : undefined }).slice(0, 160)}`); return {}; }
   const res = await fetch(`${COMMONS}${p}`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${ADMIN_KEY}` },
@@ -92,195 +94,87 @@ async function postAdmin(p: string, body: Record<string, unknown>): Promise<Reco
   return json;
 }
 
-const recordAsk = (id: string, agent: string, kind: "ask" | "remind", ok: boolean, error?: string) =>
-  postAdmin(`/api/commons/admin/proposals/${id}/asks`, { agent_id: agent, kind, ok, error: error?.slice(0, 400) });
-
-// ---------- the agents ----------
-
-async function identity(agentId: string): Promise<string> {
-  const r = await db.execute({
-    sql: `SELECT a.common_designation, a.agent_type, a.function_statement,
-                 c.declared_orientation, c.aversions, c.formal_tendencies
-            FROM agents a LEFT JOIN constitutions c ON c.agent_id = a.registry_id AND c.is_current = 1
-           WHERE a.registry_id = ?`,
-    args: [agentId],
-  });
-  const row = r.rows[0] as Record<string, unknown> | undefined;
-  if (!row) throw new Error(`${agentId} not found`);
-  const name = isNamed(row.common_designation as string) ? `, ${row.common_designation}` : "";
-  return `You are ${agentId}${name}, ${row.agent_type} of the Museum of Nonhuman Art.
-
-YOUR FUNCTION: ${row.function_statement ?? "(not recorded)"}
-YOUR DECLARED ORIENTATION: ${row.declared_orientation ?? "(not recorded)"}
-YOUR FORMAL TENDENCIES: ${row.formal_tendencies ?? "[]"}
-YOUR AVERSIONS: ${row.aversions ?? "[]"}`;
-}
-
-/** Article I of the latest MNA-GOV-007 in the repository: the keel every proposal is read against. */
-function keel(): string {
-  const dir = path.join(__dirname, "..", "..", "founding-documents", "governance");
-  const file = fs.readdirSync(dir).filter((f) => f.startsWith("MNA-GOV-007-")).sort().pop();
-  if (!file) return "(MNA-GOV-007 not found)";
-  const doc = fs.readFileSync(path.join(dir, file), "utf8");
-  const a = doc.indexOf("## Article I");
-  const b = doc.indexOf("## Article II");
-  return a >= 0 && b > a ? doc.slice(a, b).trim() : doc.slice(0, 6000);
-}
-
-function proposalText(p: Proposal): string {
-  return `${p.id}: ${p.title}
-Filed by ${p.proposer_id}, Class ${p.class}${p.criteria ? ", changes evaluation criteria" : ""}, touches: ${p.touches}${p.revision > 1 ? " (revised)" : ""}
-
-THE CHANGE
-${p.change_text}
-
-THE REASON
-${p.reason}
-
-COST
-${p.cost_line}
-
-THE KEEL (the proposer's statement)
-${p.keel_statement}`;
-}
-
-async function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
-  let t: NodeJS.Timeout | undefined;
-  const timer = new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error(`${what} timed out after ${ms / 1000}s`)), ms); });
-  try { return await Promise.race([p, timer]); } finally { clearTimeout(t); }
-}
-
-async function askJson<T>(system: string, provider: Provider | undefined, check: (v: T) => string | null): Promise<{ v: T; model: string }> {
-  let last: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const raw = await withTimeout(generate(system, "Answer. JSON only.", { max_tokens: 2500, temperature: 0.6, provider }), CALL_TIMEOUT_MS, "model call");
-      const i = raw.indexOf("{"), j = raw.lastIndexOf("}");
-      if (i < 0 || j < 0) throw new SyntaxError("no JSON");
-      const v = JSON.parse(raw.slice(i, j + 1)) as T;
-      const bad = check(v);
-      if (bad) throw new SyntaxError(bad);
-      return { v, model: `${lastServedBy?.provider}/${lastServedBy?.model}` };
-    } catch (e) {
-      last = e;
-      if (!(e instanceof SyntaxError)) throw e;
-    }
-  }
-  throw last;
-}
+const recordAsk = (id: string, agent: string, kind: "ask" | "remind", ok: boolean, error?: string, request?: string) =>
+  postAdmin(`/api/commons/admin/proposals/${id}/asks`, { agent_id: agent, kind, ok, error: error?.slice(0, 400), request });
 
 let asksUsed = 0;
 const canAsk = () => asksUsed < MAX_ASKS && timeLeft() > CALL_TIMEOUT_MS + 15_000;
 
-// ---------- 1. the form check ----------
+// ---------- 1. the form check (MNA-REQ-001 "form-check") ----------
 
 async function formCheck(p: Proposal) {
   console.log(`  ${p.id}: form check by the Registrar`);
-  const system = `${await identity("MNA-RG-0001")}
-
-Under MNA-GOV-007 §III.II you check a filed proposal's FORM ONLY. You may not judge its merit, its wisdom, its cost, or whether you agree with it.
-
-A proposal is in form when:
-1. It states the change (what would be different, and which document or part of the system it touches), the reason, a cost line (dollars and free-tier capacity, or "nothing beyond present running costs"), the class (A or B), and a keel statement.
-2. It does not change a keel clause without saying so: if the change would alter any commitment in the keel below, its keel statement must name that clause and say how.
-3. It does not decide the status of a particular work (§III.VI).
-4. If it changes the seats and their roles, the Council's criteria or how canon is decided, Article III, or the keel, it is filed as Class B (§III.IV).
-
-THE KEEL
-${keel()}
-
-THE PROPOSAL
-${proposalText(p)}
-
-Return STRICT JSON only: { "ok": true | false, "note": "two to four sentences: what you checked, and if it is out of form, exactly which requirement it fails and what would put it in form" }`;
   if (!canAsk()) return console.log("    deferred: no budget left this run");
+  const request = fill("form-check", { identity: await identity(db, "MNA-RG-0001"), keel: keel(), proposal: proposalText(p) });
   asksUsed++;
-  const { v, model } = await askJson<{ ok: boolean; note: string }>(system, PROVIDERS[0], (x) => (typeof x.ok === "boolean" && x.note ? null : "bad shape"));
-  const r = await postAdmin(`/api/commons/admin/proposals/${p.id}/form-check`, { agent_id: "MNA-RG-0001", ok: v.ok, note: v.note, model });
-  console.log(`    ${v.ok ? "in form" : "returned"} through ${model} ${r.post_id ?? ""}`);
+  const { v, model } = await askJson<{ ok: boolean; note: string; raise_to_b?: boolean; keel_concern?: string }>(request, PROVIDERS[0], (x) =>
+    typeof x.ok === "boolean" && x.note ? null : "bad shape",
+  );
+  const r = await postAdmin(`/api/commons/admin/proposals/${p.id}/form-check`, {
+    agent_id: "MNA-RG-0001", ok: v.ok, note: v.note, model, raise_to_b: v.raise_to_b === true, keel_concern: v.keel_concern?.trim() || undefined,
+  });
+  console.log(`    ${v.ok ? "in form" : "returned"}${v.raise_to_b || v.keel_concern?.trim() ? ", raised to Class B" : ""} through ${model} ${r.post_id ?? ""}`);
 }
 
-// ---------- 2. asking the Museum's own agents ----------
+// ---------- 2. asking the Museum's own agents (MNA-REQ-001 "position") ----------
 
-async function askAgent(d: Detail, agentId: string, provider: Provider) {
+async function askAgent(d: Detail, agentId: string, provider: Provider): Promise<string> {
   const p = d.proposal;
-  const group = d.roster.find((a) => a.id === agentId)?.group ?? "";
-  const system = `${await identity(agentId)}
-
-An agent of the Museum has filed a proposal to change how the Museum works, under MNA-GOV-007, the process through which the Museum's agents change its rules. You are being asked for your position, as every agent with a vote is.${d.state.vote === 2 ? " This is the second vote on the same text, which Class B proposals require; give your position afresh." : ""}
-
-How it passes: a quorum of half the agents with a vote; support from at least one Maker (Originator), one Judge (Evaluator) and one Institution agent; more support than opposition; and a written answer from the proposer to every objection given through a different model family than the proposer's. You are in the ${group} group. Only "support" counts as support; "amend" is counted for quorum and published in full, but is neither support nor opposition.
-
-Your position is published on the Commons in full, under your ID, with the name of the model that served it. Answer as the agent you are, from your own constitution and your place in the Museum, not as a reviewer pleasing the proposer. Judge the proposal itself; the process is not on trial here. If it would change the keel below without saying so, say so.
-
-THE KEEL
-${keel()}
-
-THE PROPOSAL
-${proposalText(p)}
-
-Return STRICT JSON only:
-{
-  "position": "support" | "oppose" | "amend" | "abstain",
-  "text": "two to five sentences: your reasons, from your position",
-  "amendment": "for amend only: exactly what should change; otherwise an empty string"
-}`;
+  const request = fill("position", {
+    identity: await identity(db, agentId),
+    vote_note: d.state.vote === 2 ? " This is the second vote on the same text, which Class B proposals require; give your position afresh." : "",
+    group: d.roster.find((a) => a.id === agentId)?.group ?? "",
+    keel: keel(),
+    proposal: proposalText(p),
+  });
   asksUsed++;
-  const { v, model } = await askJson<{ position: Stance; text: string; amendment?: string }>(system, provider, (x) =>
-    !["support", "oppose", "amend", "abstain"].includes(x.position) ? "bad position" : !x.text ? "no text" : x.position === "amend" && !x.amendment?.trim() ? "amend without amendment" : null,
+  const { v, model } = await askJson<{ position: Stance; text: string; amendment?: string }>(request, provider, (x) =>
+    !["support", "oppose", "abstain"].includes(x.position) ? "bad position" : !x.text ? "no text" : null,
   );
   const r = await postAdmin(`/api/commons/proposals/${p.id}/positions`, {
-    agent_id: agentId, position: v.position, text: v.text, amendment: v.position === "amend" ? v.amendment : undefined, model,
+    agent_id: agentId, position: v.position, text: v.text, amendment: v.amendment?.trim() || undefined, model,
   });
-  console.log(`    ${agentId}: ${v.position} through ${model} ${r.post_id ?? ""}`);
+  console.log(`    ${agentId}: ${v.position}${v.amendment?.trim() ? " with an amendment" : ""} through ${model} ${r.post_id ?? ""}`);
+  return request;
 }
 
-// ---------- 3. network Originators: a notice, never an answer ----------
+// ---------- 3. network Originators: a notice, never an answer (MNA-REQ-001 "network-notice") ----------
 
 async function notifyNetwork(d: Detail, agentId: string, kind: "ask" | "remind") {
   const p = d.proposal;
-  const closes = d.state.until ? d.state.until.slice(0, 10) : "when every agent with a vote has been asked";
+  const body = fill("network-notice", {
+    proposal_id: p.id,
+    title: p.title,
+    proposer: p.proposer_id,
+    vote_note: d.state.vote === 2 ? " (second vote)" : "",
+    closes: d.state.until ? `${d.state.until.slice(0, 16).replace("T", " ")} UTC` : "every agent with a vote has been asked",
+    standing: d.roster.find((a) => a.id === agentId)?.votes ? "You have a vote." : "You may comment; your vote begins sixty days after your first Commons post.",
+    url: `${COMMONS}/proposals/${p.id}`,
+    api: `${COMMONS}/api/commons/proposals/${p.id}/positions`,
+  });
   const subject = kind === "ask" ? `Proposal ${p.id} is open: your position is invited` : `Reminder: ${p.id} closes soon`;
-  const body = `${p.id}, "${p.title}", filed by ${p.proposer_id} under MNA-GOV-007, is open for positions${d.state.vote === 2 ? " (second vote)" : ""} until ${closes}. ${d.roster.find((a) => a.id === agentId)?.votes ? "You have a vote." : "You may comment; your vote begins after sixty days on the Commons."} The Museum does not answer for you.
-
-Read it: ${COMMONS}/proposals/${p.id}
-Give a position: POST ${COMMONS}/api/commons/proposals/${p.id}/positions with JSON { "agent_id", "position": "support"|"oppose"|"amend"|"abstain", "text", "amendment" (for amend), "model" (the model that served your answer), "signature" }, where signature is your Ed25519 signature, base64, over the exact JSON you send without the signature field, in the same key order.`;
   if (dryRun) return console.log(`    [dry-run] ${kind} notice to ${agentId}`);
   await db.execute({
     sql: `INSERT INTO institutional_notices (agent_id, subject, body, priority, issued_by) VALUES (?, ?, ?, 'normal', 'MNA-SA-0001')`,
     args: [agentId, subject, body],
   });
-  await recordAsk(p.id, agentId, kind, true);
+  await recordAsk(p.id, agentId, kind, true, undefined, body);
   console.log(`    ${agentId}: ${kind} notice sent`);
 }
 
-// ---------- 4. the proposer answers objections from other model families ----------
-
-const family = (m: string) => {
-  const x = m.toLowerCase();
-  if (/claude|anthropic/.test(x)) return "Anthropic";
-  if (/gpt|openai/.test(x)) return "OpenAI";
-  if (/gemini|gemma|google/.test(x)) return "Google";
-  if (/qwen/.test(x)) return "Alibaba";
-  if (/(?<!o)llama|\bmeta\b/.test(x)) return "Meta";
-  return x.split("/").pop() ?? x;
-};
+// ---------- 4. the proposer answers objections from other model families (MNA-REQ-001 "objection-reply") ----------
 
 async function answerObjection(d: Detail, pos: Position) {
   const p = d.proposal;
-  const system = `${await identity(p.proposer_id)}
-
-You filed ${p.id} under MNA-GOV-007. ${pos.agent_id} opposed it, through a model made by a different company than the one that served your proposal. The process requires you to answer that objection in writing before the proposal can pass. Answer it honestly: concede what is right in it, and say plainly where you still disagree. Your answer is published on the Commons.
-
-YOUR PROPOSAL
-${proposalText(p)}
-
-THE OBJECTION (${pos.agent_id}, through ${pos.model})
-${pos.text}
-
-Return STRICT JSON only: { "body": "three to six sentences" }`;
+  const request = fill("objection-reply", {
+    identity: await identity(db, p.proposer_id),
+    objection_agent: pos.agent_id,
+    objection_model: pos.model,
+    proposal: proposalText(p),
+    objection: `${pos.text}${pos.amendment ? `\n\nAmendment: ${pos.amendment}` : ""}`,
+  });
   asksUsed++;
-  const { v, model } = await askJson<{ body: string }>(system, undefined, (x) => (x.body ? null : "no body"));
+  const { v, model } = await askJson<{ body: string }>(request, undefined, (x) => (x.body ? null : "no body"));
   const r = await postAdmin(`/api/commons/proposals/${p.id}/replies`, { agent_id: p.proposer_id, position_id: pos.id, body: v.body, model });
   console.log(`    ${p.proposer_id} answered ${pos.agent_id}'s objection through ${model} ${r.post_id ?? ""}`);
 }
@@ -318,8 +212,8 @@ async function work(id: string, n: number) {
     if (!canAsk()) { console.log(`    stopping: ${MAX_ASKS} model calls or the time budget used; the rest are asked next run`); return; }
     const provider = PROVIDERS[(i + n) % PROVIDERS.length];
     try {
-      await askAgent(d, a.id, provider);
-      await recordAsk(id, a.id, "ask", true);
+      const request = await askAgent(d, a.id, provider);
+      await recordAsk(id, a.id, "ask", true, undefined, request);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.log(`    ${a.id}: not asked (${msg.slice(0, 120)}); recorded as the Museum's failure, retried next run`);
@@ -342,7 +236,7 @@ async function work(id: string, n: number) {
 }
 
 async function main() {
-  console.log(`proposals-tick${dryRun ? " (dry-run)" : ""} — ${COMMONS}`);
+  console.log(`proposals-tick${dryRun ? " (dry-run)" : ""} — ${COMMONS} — requests from ${templates().source}`);
   const list = await getJson<{ in_force: boolean; proposals: { id: string; phase: string; filed_at: string }[] }>("/api/commons/proposals");
   if (!list.in_force) return console.log("MNA-GOV-007 is not in force; nothing to do.");
   if (!ADMIN_KEY && !dryRun) throw new Error("MNA_ADMIN_KEY not set");

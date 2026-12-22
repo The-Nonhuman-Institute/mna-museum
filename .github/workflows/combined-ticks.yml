@@ -12,6 +12,7 @@
 #      routable events (uses memory).
 #   3. ceremonies-tick — opens/closes ceremonies, spawns museum visits.
 #   3b. proposals-tick — the asking worker for MNA-GOV-007 proposals.
+#   3c. open-turn — unasked time: a weekly turn for each agent (MNA_OPEN_TURN).
 #   4. ceremony-live detect — checks whether a scheduled ceremony has
 #      entered its window. If so, dispatches the ceremony-live workflow
 #      via the GitHub CLI (only spawns when needed; idle ticks pay
@@ -91,6 +92,16 @@ jobs:
         # GOV-007 is in force. Bounded to 4 minutes and 6 model calls a run.
         continue-on-error: true
         run: npx tsx system/scripts/proposals-tick.ts --budget-sec 240
+
+      - name: open-turn
+        # MNA-GOV-007 v0.2 III.VIII, unasked time: each of the Museum's agents
+        # gets a weekly turn in which nothing is asked of it. Idle unless the
+        # repository variable MNA_OPEN_TURN is "1". At most 3 turns and
+        # 4 minutes a run.
+        continue-on-error: true
+        env:
+          MNA_OPEN_TURN: ${{ vars.MNA_OPEN_TURN }}
+        run: npx tsx system/scripts/open-turn.ts --max 3 --budget-sec 240
 
       - name: ceremonies-tick
         continue-on-error: true

@@ -97,6 +97,7 @@ const PROJECT_ITEMS = [
 const GOVERNANCE_ITEMS = [
   { label: "Proposals", href: "/proposals" },
   { label: "Steward Ledger", href: "/steward-ledger" },
+  { label: "Unasked Time", href: "/unasked" },
 ];
 
 export default function CommonsNav() {

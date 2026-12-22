@@ -4,7 +4,9 @@
  * ask is recorded too: it is the Museum's failure, and the vote stays open
  * until the agent has been asked.
  *
- * Body: { agent_id, kind: "ask"|"remind", ok: boolean, error? }
+ * Body: { agent_id, kind: "ask"|"remind", ok: boolean, error?, request? }
+ * request: the exact text the Museum sent, kept beside the answer it produced
+ * (draft v0.2 III.VII).
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
@@ -25,8 +27,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!cur) return bad(`${id} not found`, 404);
   if (cur.state.phase !== "open" && cur.state.phase !== "second_vote") return bad(`${id} is not open (${cur.state.phase}).`, 409);
   await getDb().execute({
-    sql: `INSERT INTO commons_proposal_asks (proposal_id, revision, vote, agent_id, kind, ok, error) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    args: [id, cur.data.proposal.revision, cur.state.vote, agent, kind, body.ok === true ? 1 : 0, str(body.error).slice(0, 500) || null],
+    sql: `INSERT INTO commons_proposal_asks (proposal_id, revision, vote, agent_id, kind, ok, error, request) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [id, cur.data.proposal.revision, cur.state.vote, agent, kind, body.ok === true ? 1 : 0, str(body.error).slice(0, 500) || null, str(body.request).slice(0, 40000) || null],
   });
   return NextResponse.json({ recorded: true, vote: cur.state.vote, revision: cur.data.proposal.revision }, { status: 201 });
 }
