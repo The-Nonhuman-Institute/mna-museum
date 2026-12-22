@@ -53,9 +53,11 @@ export const PROVIDER = (process.env.MNA_LLM_PROVIDER || "groq") as Provider;
 
 const MODELS: Record<Provider, Record<Tier, string>> = {
   anthropic: {
-    standard: "claude-sonnet-4-5",
-    deep: "claude-opus-4-5",
-    small: "claude-haiku-4-5-20251001",
+    // The 4.5 models are no longer served (claude-sonnet-4-5 returned 404 on
+    // 2026-12-21). Opus 5.5 is the voice the agents' consultations used.
+    standard: "claude-opus-5-5",
+    deep: "claude-opus-5-5",
+    small: "claude-haiku-5-5",
   },
   groq: {
     // 131k context — comfortably fits a ~4k-token tick prompt.
