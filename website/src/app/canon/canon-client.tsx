@@ -10,6 +10,7 @@ import InstitutionalSelect from "@/components/InstitutionalSelect";
 import { formatDate } from "@/lib/format-date";
 import { hasTitle, originatorLabel, originatorLabelShort, originatorName } from "@/lib/originator-name";
 import GalleryPreviewImg from "@/components/GalleryPreviewImg";
+import SpatialView from "./spatial-view";
 import { ArrowRight, FiltersIcon, SearchIcon } from "@/components/ui/Icons";
 
 type PhaseFilter = "ALL" | "I" | "II" | "III" | "IV";
@@ -416,7 +417,7 @@ export default function CanonClient(props: CanonClientProps) {
 /* Three ways to view (redesign, Dec 2026): Gallery (default: large works,
    little metadata), Archive (dense records and every filter; the old
    "grid", whose URL value is still accepted), and Signal. */
-type DisplayMode = "gallery" | "grid" | "signal";
+type DisplayMode = "gallery" | "grid" | "signal" | "spatial";
 const PER_PAGE = 24;
 
 function CanonContent({ canon, rejected, counts }: CanonClientProps) {
@@ -426,7 +427,9 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
   const initialMode: DisplayMode =
     searchParams.get("mode") === "signal"
       ? "signal"
-      : searchParams.get("mode") === "archive" || searchParams.get("mode") === "grid"
+      : searchParams.get("mode") === "spatial"
+        ? "spatial"
+        : searchParams.get("mode") === "archive" || searchParams.get("mode") === "grid"
         ? "grid"
         : "gallery";
   const initialPage = Math.max(
@@ -682,8 +685,8 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
 
   return (
     <div className="min-h-svh bg-bone">
-      {/* ── Title ─────────────────────────────────────────────────────── */}
-      <section className="bg-bone">
+      {/* ── Title (Spatial gives the whole screen to the hall) ───────── */}
+      <section className={mode === "spatial" ? "hidden" : "bg-bone"}>
         <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-b border-ink/20">
           <h1 className="type-monument text-[56px] md:text-[88px] lg:text-[104px] text-ink">
             The Canon
@@ -730,6 +733,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
                 ["gallery", "Gallery"],
                 ["grid", "Archive"],
                 ["signal", "Signal"],
+                ["spatial", "Spatial"],
               ] as [DisplayMode, string][]
             ).map(([m, label]) => (
               <button
@@ -847,7 +851,18 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
         </section>
       ) : null}
 
+      {/* ── Spatial: the row of works in a hall (prototype) ─────────────── */}
+      {mode === "spatial" ? (
+        <SpatialView
+          key={`${phaseFilter}|${statusFilter}|${originatorFilter}|${mediumFilter}|${tierFilter}|${query}|${dateSort}`}
+          works={filtered}
+          hrefFor={(id) => workHrefWithQs(id, currentQs())}
+          onList={() => updateMode("gallery")}
+        />
+      ) : null}
+
       {/* ── Grid / Signal section ───────────────────────────────────────── */}
+      {mode !== "spatial" ? (
       <section
         id="canon-grid"
         className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-12 pb-16 scroll-mt-40"
@@ -933,6 +948,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
           />
         )}
       </section>
+      ) : null}
 
       {/* ── Timeline + Status distribution (toggleable) ─────────────────── */}
       {canon.length > 0 && showTimeline && (
