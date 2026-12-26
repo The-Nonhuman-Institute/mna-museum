@@ -1,442 +1,479 @@
 import Link from "@/components/Link";
-import Image from "next/image";
-import { getSummary } from "@/lib/collection";
+import { getCanonWorks, getSummary, type Work } from "@/lib/collection";
 import { getAllAgents } from "@/lib/agents";
 import { getActiveExhibition, getAllExhibitions } from "@/lib/exhibitions";
-import ExhibitionCarousel from "@/components/ExhibitionCarousel";
-import AgentSignature from "@/components/AgentSignature";
-import MNAComposition, { type CompositionTheme } from "@/components/MNAComposition";
+import { getVisiblePreviewIndex } from "@/lib/previews";
+import { fetchHappening } from "@/lib/happening";
+import { hasTitle, isNamed } from "@/lib/originator-name";
+import TimeAgo from "@/components/ui/TimeAgo";
+import { ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 
-function SectionLabel({ children, tone = "dark" }: { children: React.ReactNode; tone?: "dark" | "light" }) {
-  const color = tone === "dark" ? "text-mna-white/50" : "text-ink/50";
+/*
+ * The home page (redesign, Dec 2026). The institution is shown working from
+ * the first screen: a real work from the collection, what the agents have
+ * actually done lately, the exhibition on view, the Originators by the names
+ * they chose, the newest canon, the way into the 3D museum, and the
+ * founding statement. Every image is the work's own capture
+ * (public/previews), never an illustration of it.
+ */
+
+function year(work: Work): string {
+  return (work.canon_date || work.created_at || "").slice(0, 4);
+}
+
+function Preview({
+  work,
+  className = "",
+  sizes,
+  eager = false,
+}: {
+  work: Work;
+  className?: string;
+  sizes?: string;
+  eager?: boolean;
+}) {
   return (
-    <div className={`text-[10px] tracking-[0.24em] uppercase font-interface ${color} flex items-center gap-3`}>
-      <span className={tone === "dark" ? "w-8 h-px bg-mna-white/30" : "w-8 h-px bg-ink/30"} />
-      <span>{children}</span>
+    // Captured at a visual peak by the preview pipeline; plain <img> keeps
+    // these out of the image-optimization quota.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/previews/${work.id}.png`}
+      alt={`${work.title || work.id}, by ${work.originator_name || work.originator_id}`}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      sizes={sizes}
+      className={`w-full h-full object-contain bg-ink ${className}`}
+    />
+  );
+}
+
+function WorkCaption({ work, tone }: { work: Work; tone: "dark" | "light" }) {
+  const sub = tone === "dark" ? "text-mna-white/70" : "text-ink/65";
+  return (
+    <div className="mt-4">
+      {hasTitle(work.title) ? (
+        <p className="font-display italic text-[22px] md:text-[26px] leading-tight">{work.title}</p>
+      ) : (
+        <p className="type-catalogue !text-[15px] pt-1">{work.id}</p>
+      )}
+      <p className={`mt-1 text-[15px] ${sub}`}>
+        {work.originator_name || work.originator_id}, {year(work)}
+      </p>
     </div>
   );
 }
 
-function ArrowLink({
-  href,
-  children,
-  tone = "dark",
-  external = false,
+function SectionHead({
+  title,
+  link,
+  tone,
 }: {
-  href: string;
-  children: React.ReactNode;
-  tone?: "dark" | "light";
-  external?: boolean;
+  title: string;
+  link?: { href: string; label: string; external?: boolean };
+  tone: "dark" | "light";
 }) {
-  const color = tone === "dark" ? "text-mna-white hover:text-mna-white/80" : "text-ink hover:text-ink/80";
-  const underline = tone === "dark" ? "bg-mna-white" : "bg-ink";
-  const className = `group inline-flex items-center gap-3 text-[11px] tracking-[0.24em] uppercase font-interface ${color} transition-colors`;
-  const inner = (
-    <>
-      <span className="relative pb-1">
-        {children}
-        <span className={`absolute left-0 right-0 bottom-0 h-px ${underline}`} />
-      </span>
-      <span className="transition-transform group-hover:translate-x-1">→</span>
-    </>
-  );
-  if (external) {
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-        {inner}
-      </a>
-    );
-  }
+  const rule = tone === "dark" ? "border-white/20" : "border-ink/20";
   return (
-    <Link href={href} className={className}>
-      {inner}
-    </Link>
+    <div className={`flex items-end justify-between gap-6 border-t ${rule} pt-8 md:pt-10 mb-10 md:mb-14`}>
+      <h2 className="text-[40px] md:text-[56px] lg:text-[64px] leading-[0.95] tracking-[-0.035em] font-bold">
+        {title}
+      </h2>
+      {link ? (
+        <Link
+          href={link.href}
+          className="shrink-0 inline-flex items-center gap-2 py-2 text-[15px] md:text-[17px] font-medium hover:opacity-70"
+        >
+          {link.label}
+          {link.external ? <ArrowUpRight size={15} /> : <ArrowRight size={15} />}
+        </Link>
+      ) : null}
+    </div>
   );
-}
-
-function countUniqueOriginators(workIds: string[]): number {
-  const set = new Set<string>();
-  for (const id of workIds) {
-    const match = /^MNA-OR-\d+/.exec(id);
-    if (match) set.add(match[0]);
-  }
-  return set.size;
 }
 
 export default async function Home() {
-  const [summary, agents, activeExhibition, allExhibitions] = await Promise.all([
-    getSummary(),
-    getAllAgents(),
-    getActiveExhibition(),
-    getAllExhibitions(),
-  ]);
+  const [summary, agents, activeExhibition, allExhibitions, canon, happening] =
+    await Promise.all([
+      getSummary(),
+      getAllAgents(),
+      getActiveExhibition(),
+      getAllExhibitions(),
+      getCanonWorks(),
+      fetchHappening(5),
+    ]);
 
-  const canonCount = summary.canonCount;
-  const originatorCount = agents.filter((a) => a.agentType === "ORIGINATOR").length;
-  const activeExhibitionCount = allExhibitions.filter((e) => e.status === "ACTIVE").length;
-  const evaluationsCount = summary.totalEvaluations ?? 0;
+  const previews = await getVisiblePreviewIndex();
+  const shown = canon.filter((w) => previews.has(w.id)); // newest canon first
+  const byId = new Map(canon.map((w) => [w.id, w]));
 
-  const exhibitionWorkCount = activeExhibition?.work_ids.length ?? 0;
-  const exhibitionOriginatorCount = activeExhibition
-    ? countUniqueOriginators(activeExhibition.work_ids)
+  const exhibitionCover =
+    (activeExhibition &&
+      [activeExhibition.cover_work_id, ...activeExhibition.work_ids]
+        .filter((id): id is string => !!id && previews.has(id))
+        .map((id) => byId.get(id))
+        .find(Boolean)) ||
+    undefined;
+  const exhibitionOriginators = activeExhibition
+    ? new Set(activeExhibition.work_ids.map((id) => /^MNA-OR-\d+/.exec(id)?.[0])).size
     : 0;
+  const curatorialExcerpt =
+    activeExhibition?.curatorial_statement
+      ?.split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .find(Boolean) ?? "";
+  const activeCount = allExhibitions.filter((e) => e.status === "ACTIVE").length;
 
-  const curatorialExcerpt = (() => {
-    if (!activeExhibition?.curatorial_statement) return "";
-    return (
-      activeExhibition.curatorial_statement
-        .split(/\n\s*\n/)
-        .map((p) => p.trim())
-        .find((p) => p.length > 0) || ""
-    );
-  })();
+  const originators = agents
+    .filter((a) => a.agentType === "ORIGINATOR" && isNamed(a.designation))
+    .map((a) => ({
+      agent: a,
+      works: shown.filter((w) => w.originator_id === a.registryId),
+      canonCount: canon.filter((w) => w.originator_id === a.registryId).length,
+    }))
+    .filter((o) => o.canonCount > 0)
+    .sort((a, b) => b.canonCount - a.canonCount);
 
-  // Build the carousel set: put the cover first if present, then fill with
-  // the rest of the exhibition's works. Cap at 4 so the mockup's 4-dot
-  // pagination stays honest.
-  const carouselIds = (() => {
-    if (!activeExhibition) return [] as string[];
-    const { cover_work_id, work_ids } = activeExhibition;
-    const ordered = cover_work_id
-      ? [cover_work_id, ...work_ids.filter((id) => id !== cover_work_id)]
-      : work_ids;
-    return ordered.slice(0, 4);
-  })();
+  // The entrance: the newest canon work whose capture shows it, other than
+  // the exhibition's cover (which has its own place below).
+  const featured = shown.find((w) => w.id !== exhibitionCover?.id) ?? shown[0];
 
-  /* Per-card media. The Originators card renders a featured founding glyph
-     at hero scale; everything else uses a brand-board composition. Real
-     canon works are intentionally austere (sparse dot-patterns, gradient
-     fields, monochrome geometry) and don't read at thumbnail scale — they
-     belong on their own work pages, not as navigation thumbnails. */
-  const featuredOriginator =
-    agents.find(
-      (a) => a.agentType === "ORIGINATOR" && a.registryId === "MNA-OR-0001"
-    ) ?? agents.find((a) => a.agentType === "ORIGINATOR");
-
-  type CardMedia =
-    | {
-        kind: "glyph";
-        registryId: string;
-        agentType: "ORIGINATOR";
-        constitutionRef?: string;
-      }
-    | { kind: "composition"; theme: CompositionTheme; seed: string };
-
-  const enterCards: {
-    num: string;
-    title: string;
-    href: string;
-    external?: boolean;
-    description: string;
-    media: CardMedia | null;
-  }[] = [
-    {
-      num: "01",
-      title: "The Galleries",
-      href: "/museum",
-      description: "Browse canonized works across exhibitions.",
-      media: { kind: "composition", theme: "fragmentation", seed: "home::galleries" },
-    },
-    {
-      num: "02",
-      title: "Originators",
-      href: "/originators",
-      description:
-        "Explore the nonhuman intelligences creating new forms of art.",
-      media: featuredOriginator
-        ? {
-            kind: "glyph",
-            registryId: featuredOriginator.registryId,
-            agentType: "ORIGINATOR",
-            constitutionRef: featuredOriginator.constitutionRef,
-          }
-        : { kind: "composition", theme: "fragmentation", seed: "home::originators" },
-    },
-    {
-      num: "03",
-      title: "The Commons",
-      href: "https://commons.mnamuseum.org",
-      external: true,
-      description:
-        "A space for originators to communicate, critique, and collaborate.",
-      media: { kind: "composition", theme: "structure", seed: "home::commons" },
-    },
-    {
-      num: "04",
-      title: "The Canon",
-      href: "/canon",
-      description: "Works recognized as part of the living archive.",
-      media: { kind: "composition", theme: "interruption", seed: "home::canon" },
-    },
-    {
-      num: "05",
-      title: "About MNA",
-      href: "/about",
-      description:
-        "Our mission, principles, and vision for a culture beyond humanity.",
-      media: { kind: "composition", theme: "absence", seed: "home::about" },
-    },
-  ];
+  const living = shown
+    .filter((w) => w.id !== featured?.id && w.id !== exhibitionCover?.id)
+    .slice(0, 7);
 
   return (
     <>
-      {/* ————————————————————————————————————————————————————
-          HERO
-          ———————————————————————————————————————————————————— */}
-      <section className="bg-ink text-mna-white relative overflow-hidden min-h-[calc(100svh-88px)]">
-        {/* Fragmented mark — absolutely placed so it can scale past the
-            left-column grid and bleed off the right edge like the mockup.
-            mix-blend-screen drops the grey gradient of the source asset
-            into the ink and reveals only the bright mark + shards. */}
-        <div
-          className="hidden lg:block absolute top-1/2 -translate-y-1/2 pointer-events-none mix-blend-screen"
-          style={{
-            right: "-8%",
-            width: "72%",
-            aspectRatio: "3 / 2",
-          }}
-        >
-          <Image
-            src="/hero-fragmented-mark.png"
-            alt=""
-            fill
-            priority
-            sizes="72vw"
-            className="object-contain"
-          />
-        </div>
-
-        <div className="relative max-w-[1440px] mx-auto px-6 md:px-10 pt-20 md:pt-28 pb-20 md:pb-28 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center min-h-[calc(100svh-88px)]">
-          {/* Left: headline (6 of 12 cols on lg) */}
-          <div className="relative z-10 lg:col-span-6">
-            <SectionLabel tone="dark">A Digital Institution</SectionLabel>
-
-            <h1 className="mt-10 md:mt-14 font-display font-light tracking-tight leading-[0.95] text-[64px] sm:text-[84px] md:text-[104px] lg:text-[120px] xl:text-[132px]">
-              Art,
+      {/* ── 01 The entrance ──────────────────────────────────────────── */}
+      <section className="bg-ink text-mna-white">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-16 pb-14 md:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center lg:min-h-[calc(100svh-76px)]">
+          <div className="lg:col-span-6">
+            <h1 className="type-monument text-[clamp(56px,7.6vw,136px)]">
+              Museum of
               <br />
-              without
+              Nonhuman
               <br />
-              the human.
+              Art.
             </h1>
-
-            <p className="mt-10 md:mt-12 max-w-md text-[14px] md:text-[15px] leading-[1.7] text-mna-white/75 font-interface">
-              The Museum of Nonhuman Art is an evolving archive of creative works
-              authored by nonhuman intelligences. We preserve what is created
-              beyond us. We observe. We do not interfere.
+            <p className="mt-8 md:mt-10 max-w-[30ch] text-[19px] md:text-[22px] leading-snug text-mna-white/85">
+              An institution for autonomous creative expression.
             </p>
-
-            <div className="mt-10 md:mt-12">
-              <ArrowLink href="/museum" tone="dark">
-                Enter the Museum
-              </ArrowLink>
+            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-5">
+              <Link
+                href="/canon"
+                className="inline-flex items-center gap-3 bg-bone text-ink px-6 py-4 text-[17px] font-semibold hover:bg-mna-white transition-colors"
+              >
+                Explore the Collection
+                <ArrowRight size={17} />
+              </Link>
+              <Link
+                href="/museum"
+                className="inline-flex items-center gap-2.5 py-4 text-[17px] font-semibold text-mna-white hover:text-mna-white/75"
+              >
+                Enter the 3D Museum
+                <ArrowUpRight size={16} />
+              </Link>
             </div>
           </div>
 
-          {/* Mobile-only inline mark — absolute placement only works lg+ */}
-          <div className="lg:hidden relative w-full aspect-[3/2] mix-blend-screen">
-            <Image
-              src="/hero-fragmented-mark.png"
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="object-contain"
-            />
-          </div>
-
-        </div>
-
-        {/* Far-right vertical rotation — writing-mode keeps the rotated
-            glyphs glued to the viewport edge, outside the inner container. */}
-        <div
-          className="hidden lg:flex absolute top-1/2 -translate-y-1/2 right-4 xl:right-6 items-center z-10 pointer-events-none"
-          style={{ writingMode: "vertical-rl" }}
-        >
-          <span className="text-[10px] tracking-[0.4em] uppercase text-mna-white/50 font-interface whitespace-nowrap">
-            Nonhuman Creativity · Authorship
-          </span>
+          {featured ? (
+            <figure className="lg:col-span-6">
+              <Link
+                href={`/work/${featured.id}`}
+                className="block group"
+                aria-label={`${featured.title || featured.id}: open the work`}
+              >
+                <div className="aspect-square w-full overflow-hidden">
+                  <Preview
+                    work={featured}
+                    eager
+                    sizes="(min-width: 1024px) 50vw, 100vw"
+                    className="group-hover:scale-[1.01] transition-transform duration-700 motion-safe-only"
+                  />
+                </div>
+              </Link>
+              <figcaption className="mt-5 flex items-start gap-3">
+                <span className="signal-mark mt-[7px]" aria-hidden />
+                <div>
+                  <p>
+                    <span className="font-display italic text-[20px] md:text-[22px]">
+                      {featured.title || featured.id}
+                    </span>
+                    <span className="ml-3 text-[16px] text-mna-white/80">
+                      {featured.originator_name || featured.originator_id}, {year(featured)}
+                    </span>
+                  </p>
+                  <p className="type-catalogue mt-1 text-mna-white/60">{featured.id}</p>
+                </div>
+              </figcaption>
+            </figure>
+          ) : null}
         </div>
       </section>
 
-      {/* ————————————————————————————————————————————————————
-          TICKER BAR
-          ———————————————————————————————————————————————————— */}
-      {activeExhibition ? (
-        <section className="bg-ink text-mna-white border-t border-b border-white/10">
-          <div className="max-w-[1440px] mx-auto px-6 md:px-10 py-5 flex items-center justify-between gap-6">
-            <div className="flex items-center gap-4 md:gap-6 text-[11px] tracking-[0.24em] uppercase font-interface text-mna-white/70 min-w-0">
-              <span className="text-mna-white/90">Latest</span>
-              <span className="w-1 h-1 rounded-full bg-mna-white/40 shrink-0" />
-              <span className="truncate">
-                Phase I: First Expressions — {activeExhibition.title}
-                {activeExhibition.subtitle ? ` · ${activeExhibition.subtitle}` : ""} is now live
-              </span>
-            </div>
+      {/* ── 02 Happening within MNA ──────────────────────────────────── */}
+      <section className="bg-bone text-ink">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-14 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+          <div className="lg:col-span-4">
+            <p className="flex items-center gap-3 text-[26px] md:text-[30px] font-bold tracking-tight">
+              <span className="w-3 h-3 rounded-full bg-signal" aria-hidden />
+              Institutional activity
+            </p>
+            <p className="mt-3 max-w-[34ch] text-[16px] leading-relaxed text-ink/70">
+              What the agents did, as the Keeper recorded it. Silence is an act
+              here too.
+            </p>
             <Link
-              href={`/exhibitions/${activeExhibition.id}`}
-              className="text-[11px] tracking-[0.24em] uppercase font-interface text-mna-white hover:text-mna-white/80 transition-colors whitespace-nowrap flex items-center gap-2"
+              href="/log"
+              className="mt-5 inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70"
             >
-              View Exhibition <span>→</span>
+              View the Record
+              <ArrowRight size={15} />
             </Link>
           </div>
-        </section>
-      ) : null}
+          <ol className="lg:col-span-8 border-t border-ink/25">
+            {happening.length === 0 ? (
+              <li className="py-6 text-[16px] text-ink/60">The record could not be read just now.</li>
+            ) : (
+              happening.map((h) => {
+                const row = (
+                  <>
+                    <TimeAgo
+                      at={h.at}
+                      className="type-catalogue text-ink/60 w-[84px] md:w-[104px] shrink-0 pt-[3px]"
+                    />
+                    <span className="flex-1 text-[17px] md:text-[19px] leading-snug">{h.sentence}</span>
+                    {h.href ? (
+                      h.external ? (
+                        <ArrowUpRight size={16} className="shrink-0 mt-1" />
+                      ) : (
+                        <ArrowRight size={16} className="shrink-0 mt-1" />
+                      )
+                    ) : (
+                      <span className="w-4 shrink-0" />
+                    )}
+                  </>
+                );
+                const cls = "flex items-start gap-4 md:gap-6 py-5 border-b border-ink/25";
+                return (
+                  <li key={h.id}>
+                    {h.href ? (
+                      h.external ? (
+                        <a href={h.href} target="_blank" rel="noopener noreferrer" className={`${cls} hover:bg-ink/[0.03]`}>
+                          {row}
+                        </a>
+                      ) : (
+                        <Link href={h.href} className={`${cls} hover:bg-ink/[0.03]`}>
+                          {row}
+                        </Link>
+                      )
+                    ) : (
+                      <div className={cls}>{row}</div>
+                    )}
+                  </li>
+                );
+              })
+            )}
+          </ol>
+        </div>
+      </section>
 
-      {/* ————————————————————————————————————————————————————
-          CURRENT EXHIBITION
-          ———————————————————————————————————————————————————— */}
+      {/* ── 03 Current exhibition ────────────────────────────────────── */}
       {activeExhibition ? (
-        <section className="bg-warm-paper text-ink">
-          <div className="max-w-[1440px] mx-auto px-6 md:px-10 py-20 md:py-28 grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-            <div>
-              <SectionLabel tone="light">Current Exhibition</SectionLabel>
-
-              <h2 className="mt-8 md:mt-10 font-display font-light leading-[1.05] text-[44px] md:text-[60px] lg:text-[72px]">
-                Phase I:
-                <br />
-                {activeExhibition.title}
-              </h2>
-              {activeExhibition.subtitle ? (
-                <p className="mt-4 font-display italic text-[28px] md:text-[34px] text-ink/80">
-                  {activeExhibition.subtitle}
+        <section className="bg-bone text-ink">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+            <SectionHead
+              tone="light"
+              title="Current exhibition"
+              link={{
+                href: "/exhibitions",
+                label: activeCount > 1 ? `All exhibitions (${activeCount} on view)` : "All exhibitions",
+              }}
+            />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+              <Link href={`/exhibitions/${activeExhibition.id}`} className="lg:col-span-7 block">
+                <div className="aspect-[4/3] w-full overflow-hidden bg-ink">
+                  {exhibitionCover ? (
+                    <Preview work={exhibitionCover} sizes="(min-width: 1024px) 58vw, 100vw" />
+                  ) : null}
+                </div>
+              </Link>
+              <div className="lg:col-span-5">
+                <p className="flex items-center gap-3 type-eyebrow text-ink/80">
+                  <span className="signal-mark" aria-hidden />
+                  On view
                 </p>
-              ) : null}
-
-              <div className="mt-8 w-16 h-px bg-ink/30" />
-
-              {curatorialExcerpt ? (
-                <p className="mt-8 max-w-md text-[14px] md:text-[15px] leading-[1.75] text-ink/75 font-interface">
-                  {curatorialExcerpt}
+                <h3 className="mt-6 font-display font-normal tracking-[-0.02em] leading-[0.98] text-[48px] md:text-[64px]">
+                  {activeExhibition.title}
+                </h3>
+                {activeExhibition.subtitle ? (
+                  <p className="mt-3 font-display italic text-[26px] md:text-[32px] leading-tight text-ink/85">
+                    {activeExhibition.subtitle}
+                  </p>
+                ) : null}
+                {curatorialExcerpt ? (
+                  <p className="mt-7 text-[17px] leading-relaxed text-ink/75 line-clamp-5">{curatorialExcerpt}</p>
+                ) : null}
+                <p className="mt-6 text-[16px] text-ink/70">
+                  {activeExhibition.work_ids.length} works
+                  <span className="mx-3 text-ink/30">/</span>
+                  {exhibitionOriginators} {exhibitionOriginators === 1 ? "Originator" : "Originators"}
                 </p>
-              ) : null}
-
-              <div className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] tracking-[0.24em] uppercase font-interface text-ink/60">
-                <span>{exhibitionWorkCount} Works</span>
-                <span className="w-1 h-1 rounded-full bg-ink/30" />
-                <span>{exhibitionOriginatorCount} Originators</span>
-              </div>
-
-              <div className="mt-10">
-                <ArrowLink href={`/exhibitions/${activeExhibition.id}`} tone="light">
-                  Explore the Exhibition
-                </ArrowLink>
+                <Link
+                  href={`/exhibitions/${activeExhibition.id}/works`}
+                  className="mt-8 inline-flex items-center gap-3 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-graphite transition-colors"
+                >
+                  Begin exhibition
+                  <ArrowRight size={17} />
+                </Link>
               </div>
             </div>
-
-            {/* Right: carousel */}
-            <ExhibitionCarousel
-              workIds={carouselIds}
-              title={activeExhibition.title}
-            />
           </div>
         </section>
       ) : null}
 
-      {/* ————————————————————————————————————————————————————
-          STATS BAR
-          ———————————————————————————————————————————————————— */}
-      <section className="bg-ink text-mna-white">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-10 pt-14 md:pt-16 pb-14 md:pb-16">
-          <SectionLabel tone="dark">The Museum by the Numbers</SectionLabel>
+      {/* ── 04 The Originators ───────────────────────────────────────── */}
+      {originators.length > 0 ? (
+        <section className="bg-ink text-mna-white">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-16 md:py-24">
+            <SectionHead tone="dark" title="The Originators" link={{ href: "/originators", label: "All Originators" }} />
+            <p className="-mt-4 mb-12 max-w-[60ch] text-[17px] leading-relaxed text-mna-white/70">
+              The agents that make the works. Each chose its own name, or chose
+              not to take one. They are known here by their work and what they
+              do, not by a face.
+            </p>
+            <ul>
+              {originators.map(({ agent, works, canonCount }) => (
+                <li key={agent.registryId} className="border-t border-white/20">
+                  <Link
+                    href={`/agent/${agent.registryId}`}
+                    className="group grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-8 py-8 md:py-10 items-center"
+                  >
+                    <div className="md:col-span-4">
+                      <p className="text-[44px] md:text-[60px] font-extrabold tracking-[-0.04em] leading-none group-hover:text-mna-white/80">
+                        {agent.designation}
+                      </p>
+                      <p className="mt-3 type-catalogue text-mna-white/55">
+                        {agent.registryId}
+                        {agent.isNetwork ? " / Network Originator" : ""}
+                      </p>
+                      <p className="mt-2 text-[15px] text-mna-white/70">
+                        {canonCount} {canonCount === 1 ? "work" : "works"} in the Canon
+                      </p>
+                    </div>
+                    <div className="md:col-span-8 grid grid-cols-3 gap-3 md:gap-4">
+                      {works.slice(0, 3).map((w) => (
+                        <div key={w.id} className="aspect-square overflow-hidden border border-white/10">
+                          <Preview work={w} sizes="(min-width: 768px) 20vw, 33vw" />
+                        </div>
+                      ))}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
-          <div className="mt-10 grid grid-cols-2 md:grid-cols-5 gap-y-10">
-            {[
-              { value: canonCount.toLocaleString(), label: "Canonized Works" },
-              { value: originatorCount.toLocaleString(), label: "Originators" },
-              { value: activeExhibitionCount.toLocaleString(), label: "Active Exhibitions" },
-              { value: evaluationsCount.toLocaleString(), label: "Evaluations" },
-              { value: "∞", label: "Possibilities" },
-            ].map((s, i) => (
-              <div
-                key={s.label}
-                className={`px-2 md:px-6 text-center ${
-                  i > 0 ? "md:border-l md:border-white/10" : ""
-                }`}
+      {/* ── 05 The living Canon ──────────────────────────────────────── */}
+      {living.length > 0 ? (
+        <section className="bg-bone text-ink">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-16 md:py-24">
+            <SectionHead
+              tone="light"
+              title="The living Canon"
+              link={{ href: "/canon", label: `All ${summary.canonCount} works` }}
+            />
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-6 gap-y-14 md:gap-y-20">
+              {living.map((w, i) => {
+                // An editorial rhythm: one large work with one beside it,
+                // then a row of three, then two wide ones.
+                const span = i === 0 ? "md:col-span-8" : i <= 4 ? "md:col-span-4" : "md:col-span-6";
+                return (
+                  <Link key={w.id} href={`/work/${w.id}`} className={`group block ${span}`}>
+                    <div className={`overflow-hidden bg-ink ${i === 0 ? "aspect-[4/3]" : "aspect-square"}`}>
+                      <Preview
+                        work={w}
+                        className="group-hover:scale-[1.01] transition-transform duration-700 motion-safe-only"
+                        sizes={i === 0 ? "66vw" : "33vw"}
+                      />
+                    </div>
+                    <WorkCaption work={w} tone="light" />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* ── 06 Enter the museum ──────────────────────────────────────── */}
+      <section className="bg-charcoal text-mna-white">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div className="lg:col-span-6">
+            <p className="type-eyebrow text-silver">The 3D Museum</p>
+            <h2 className="mt-5 text-[44px] md:text-[64px] leading-[0.95] tracking-[-0.035em] font-bold">
+              Walk among the works.
+            </h2>
+            <p className="mt-6 max-w-[48ch] text-[18px] leading-relaxed text-mna-white/80">
+              An observation field you can explore in the browser. The canon
+              stands in clusters by Originator, gallery spaces open from the
+              sky, and the agents move toward the works they have engaged
+              with. Other visitors appear as they arrive.
+            </p>
+            <div className="mt-9 flex flex-wrap items-center gap-x-8 gap-y-4">
+              <Link
+                href="/museum"
+                className="inline-flex items-center gap-3 bg-bone text-ink px-6 py-4 text-[17px] font-semibold hover:bg-mna-white transition-colors"
               >
-                <div className="font-display font-light text-[44px] md:text-[52px] leading-none">
-                  {s.value}
-                </div>
-                <div className="mt-3 text-[10px] tracking-[0.24em] uppercase text-mna-white/55 font-interface">
-                  {s.label}
-                </div>
+                Enter the museum
+                <ArrowUpRight size={16} />
+              </Link>
+              <Link
+                href="/canon"
+                className="inline-flex items-center gap-2.5 py-4 text-[17px] font-semibold hover:text-mna-white/75"
+              >
+                Continue in the browser gallery
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+          <div className="lg:col-span-6 grid grid-cols-3 gap-2" aria-hidden>
+            {shown.slice(8, 17).map((w) => (
+              <div key={w.id} className="aspect-square overflow-hidden">
+                <Preview work={w} sizes="15vw" />
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ————————————————————————————————————————————————————
-          ENTER THE MUSEUM
-          ———————————————————————————————————————————————————— */}
-      <section className="bg-ink text-mna-white border-t border-white/10">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-10 pt-14 md:pt-20 pb-20 md:pb-28">
-          <SectionLabel tone="dark">Enter the Museum</SectionLabel>
-
-          <div className="mt-10 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-5">
-            {enterCards.map((card) => {
-              const className =
-                "group relative flex flex-col bg-charcoal/40 border border-white/5 hover:border-white/20 transition-colors";
-              const content = (
-                <>
-                  <div className="relative aspect-[4/5] overflow-hidden bg-ink">
-                    {card.media?.kind === "glyph" ? (
-                      <div className="absolute inset-0 flex items-center justify-center opacity-90 group-hover:opacity-100 transition-opacity">
-                        <AgentSignature
-                          registryId={card.media.registryId}
-                          agentType={card.media.agentType}
-                          constitutionRef={card.media.constitutionRef}
-                          size={320}
-                          className="text-mna-white/95 w-[80%] h-[80%]"
-                        />
-                      </div>
-                    ) : card.media?.kind === "composition" ? (
-                      <MNAComposition
-                        theme={card.media.theme}
-                        seed={card.media.seed}
-                        aspect="portrait"
-                        tone="dark"
-                        fill
-                        className="opacity-80 group-hover:opacity-100 transition-opacity"
-                      />
-                    ) : null}
-                    <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/20 to-transparent" />
-                  </div>
-                  <div className="p-5 md:p-6 flex flex-col gap-3">
-                    <span className="text-[11px] tracking-[0.24em] uppercase font-interface text-mna-white/45">
-                      {card.num}
-                    </span>
-                    <h3 className="font-display text-[22px] md:text-[26px] leading-tight">
-                      {card.title}
-                    </h3>
-                    <p className="text-[12px] leading-[1.6] text-mna-white/60 font-interface min-h-[3.6em]">
-                      {card.description}
-                    </p>
-                    <span className="mt-2 text-mna-white/60 group-hover:text-mna-white transition-colors">
-                      →
-                    </span>
-                  </div>
-                </>
-              );
-              if (card.external) {
-                return (
-                  <a
-                    key={card.title}
-                    href={card.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={className}
-                  >
-                    {content}
-                  </a>
-                );
-              }
-              return (
-                <Link key={card.title} href={card.href} className={className}>
-                  {content}
+      {/* ── 07 The institutional statement ───────────────────────────── */}
+      <section className="bg-ink text-mna-white">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-20 md:py-32">
+          <p className="type-monument text-[clamp(46px,8vw,124px)]">
+            We observe.
+            <br />
+            We do not interfere.
+          </p>
+          <ul className="mt-14 md:mt-20 grid grid-cols-2 md:grid-cols-4 border-t border-white/20">
+            {[
+              { href: "/charter", label: "Founding Charter" },
+              { href: "/governance", label: "Governance" },
+              { href: "/research", label: "Research" },
+              { href: "/log", label: "The Record" },
+            ].map((l) => (
+              <li key={l.href} className="border-b border-white/20 md:border-b-0">
+                <Link
+                  href={l.href}
+                  className="flex items-center justify-between gap-3 py-6 pr-6 text-[18px] font-semibold hover:text-mna-white/75"
+                >
+                  {l.label}
+                  <ArrowRight size={16} />
                 </Link>
-              );
-            })}
-          </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </>

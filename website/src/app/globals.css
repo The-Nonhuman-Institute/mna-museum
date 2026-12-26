@@ -4,18 +4,21 @@
 
 /* Light mode (default) — canon, originator profiles, about, participate, etc. */
 :root {
-  --color-ink: #0A0A0A;
-  --color-charcoal: #2A2A2A;
-  --color-warm-paper: #EAE7E2;
-  --color-bone: #F4F2EE;
+  --color-ink: #080909;
+  --color-charcoal: #151616;
+  --color-graphite: #424442;
+  --color-silver: #A5A7A4;
+  --color-warm-paper: #E7E5DF;
+  --color-bone: #F7F6F2;
+  --color-signal: #FF4826;
   --color-glitch: #8A8AAB;
   --color-mna-white: #FFFFFF;
 
-  --background: var(--color-warm-paper);
+  --background: var(--color-bone);
   --foreground: var(--color-ink);
-  --surface: var(--color-bone);
-  --muted: #6b6660;
-  --border: #d6d0c8;
+  --surface: var(--color-warm-paper);
+  --muted: #5c5e5b;
+  --border: #d3d1cb;
   --accent: var(--color-charcoal);
 }
 
@@ -24,8 +27,8 @@
   --background: var(--color-ink);
   --foreground: var(--color-mna-white);
   --surface: var(--color-charcoal);
-  --muted: #8a8680;
-  --border: #2a2a2a;
+  --muted: #a5a7a4;
+  --border: #2a2b2b;
   --accent: var(--color-glitch);
 
   color: var(--foreground);
@@ -34,11 +37,11 @@
 
 /* Explicit light wrapper (use when nested inside a dark parent). */
 .mode-light {
-  --background: var(--color-warm-paper);
+  --background: var(--color-bone);
   --foreground: var(--color-ink);
-  --surface: var(--color-bone);
-  --muted: #6b6660;
-  --border: #d6d0c8;
+  --surface: var(--color-warm-paper);
+  --muted: #5c5e5b;
+  --border: #d3d1cb;
   --accent: var(--color-charcoal);
 
   color: var(--foreground);
@@ -46,7 +49,7 @@
 }
 
 ::selection {
-  background: rgba(0, 0, 0, 0.12);
+  background: rgba(255, 72, 38, 0.22);
 }
 
 body {
@@ -56,10 +59,52 @@ body {
 }
 
 @layer base {
+  /* Headings speak in the institution's grotesk voice by default. Titles of
+     works and the agents' own words opt into the serif with font-display. */
   h1, h2, h3, h4 {
-    font-family: var(--font-display), Georgia, serif;
-    font-weight: 300;
+    font-family: var(--font-interface), system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
+}
+
+/* ── The visual system: shared pieces ─────────────────────────────────── */
+
+/* Monumental display type: the institution's name, page titles. */
+.type-monument {
+  font-family: var(--font-interface), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
+}
+
+/* A catalogue line: accession numbers, ids, timestamps. */
+.type-catalogue {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* A small label above a section or a work. */
+.type-eyebrow {
+  font-family: var(--font-interface), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* The one accent mark: a small square of Signal Vermilion. */
+.signal-mark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--color-signal);
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe-only { animation: none !important; transition: none !important; }
 }
 
 /* Hide scrollbar but keep scroll functionality */
@@ -178,7 +223,7 @@ body {
   opacity: 0.7;
 }
 .prose-standard code {
-  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   font-size: 0.9em;
   background: rgba(0, 0, 0, 0.05);
   padding: 0.1em 0.35em;
@@ -268,14 +313,14 @@ body {
   margin: 1.4em 0;
 }
 .text-work-prose code {
-  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   font-size: 0.9em;
   background: rgba(255, 255, 255, 0.06);
   padding: 0.1em 0.35em;
   border-radius: 2px;
 }
 .text-work-prose pre {
-  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   font-size: 12px;
   line-height: 1.55;
   background: rgba(255, 255, 255, 0.04);

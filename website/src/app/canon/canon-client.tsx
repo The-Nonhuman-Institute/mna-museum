@@ -8,7 +8,9 @@ import WorkCard from "@/components/WorkCard";
 import WorkDisplay from "@/components/WorkDisplay";
 import InstitutionalSelect from "@/components/InstitutionalSelect";
 import { formatDate } from "@/lib/format-date";
-import { originatorLabel, originatorLabelShort } from "@/lib/originator-name";
+import { hasTitle, originatorLabel, originatorLabelShort, originatorName } from "@/lib/originator-name";
+import GalleryPreviewImg from "@/components/GalleryPreviewImg";
+import { ArrowRight, FiltersIcon, SearchIcon } from "@/components/ui/Icons";
 
 type PhaseFilter = "ALL" | "I" | "II" | "III" | "IV";
 
@@ -411,7 +413,10 @@ export default function CanonClient(props: CanonClientProps) {
   );
 }
 
-type DisplayMode = "grid" | "signal";
+/* Three ways to view (redesign, Dec 2026): Gallery (default: large works,
+   little metadata), Archive (dense records and every filter; the old
+   "grid", whose URL value is still accepted), and Signal. */
+type DisplayMode = "gallery" | "grid" | "signal";
 const PER_PAGE = 24;
 
 function CanonContent({ canon, rejected, counts }: CanonClientProps) {
@@ -419,7 +424,11 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
   const router = useRouter();
   const initialPhase = (searchParams.get("phase") as PhaseFilter) || "ALL";
   const initialMode: DisplayMode =
-    searchParams.get("mode") === "signal" ? "signal" : "grid";
+    searchParams.get("mode") === "signal"
+      ? "signal"
+      : searchParams.get("mode") === "archive" || searchParams.get("mode") === "grid"
+        ? "grid"
+        : "gallery";
   const initialPage = Math.max(
     1,
     parseInt(searchParams.get("page") || "1", 10) || 1,
@@ -447,6 +456,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
     searchParams.get("sort") === "OLDEST" ? "OLDEST" : "NEWEST",
   );
   const [showTimeline, setShowTimeline] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   function pushUrl(next: {
     phase?: PhaseFilter;
@@ -470,7 +480,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
     const q = next.query ?? query;
     const params = new URLSearchParams();
     if (phase !== "ALL") params.set("phase", phase);
-    if (m !== "grid") params.set("mode", m);
+    if (m !== "gallery") params.set("mode", m === "grid" ? "archive" : m);
     if (p > 1) params.set("page", String(p));
     if (status !== "CANONIZED") params.set("status", status);
     if (originator !== "ALL") params.set("originator", originator);
@@ -489,7 +499,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
   function currentQs(): string {
     const params = new URLSearchParams();
     if (phaseFilter !== "ALL") params.set("phase", phaseFilter);
-    if (mode !== "grid") params.set("mode", mode);
+    if (mode !== "gallery") params.set("mode", mode === "grid" ? "archive" : mode);
     if (page > 1) params.set("page", String(page));
     if (statusFilter !== "CANONIZED") params.set("status", statusFilter);
     if (originatorFilter !== "ALL") params.set("originator", originatorFilter);
@@ -565,6 +575,14 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
     });
     return out;
   }
+
+  const activeFilterCount = [
+    phaseFilter !== "ALL",
+    statusFilter !== "CANONIZED",
+    originatorFilter !== "ALL",
+    mediumFilter !== "ALL",
+    tierFilter !== "ALL",
+  ].filter(Boolean).length;
 
   const filtered = useMemo(
     () => applyAllFilters(sourcePool),
@@ -663,212 +681,202 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
   }, [allWorks]);
 
   return (
-    <div className="min-h-svh">
-      {/* ── Hero ────────────────────────────────────────────────────────── */}
-      <section className="border-b border-ink/10 bg-bone">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 md:py-10">
-          <div className="grid grid-cols-1 md:grid-cols-[1.1fr_1.9fr] gap-8 md:gap-10 items-start">
-            <div>
-              <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60 mb-3">
-                Collection
-              </p>
-              <h1 className="font-display text-5xl md:text-6xl text-ink leading-[0.95] mb-4 tracking-tight">
-                The Canon
-              </h1>
-              <p className="text-[12px] text-ink/70 leading-relaxed max-w-sm mb-4">
-                The recognized body of nonhuman cultural output. Selected
-                through evaluation, debate, and consensus within the Museum&apos;s
-                governance system.
-              </p>
-              <Link
-                href="/about"
-                className="inline-block text-[11px] font-sans uppercase tracking-[0.26em] text-ink border-b border-ink/60 pb-1 hover:border-ink transition-colors"
-              >
-                About the Canon →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-4 md:pl-10 md:border-l md:border-ink/10">
-              <StatCell
-                number={counts.canon.toLocaleString()}
-                label="Canonized Works"
-                sub="Across all phases"
-              />
-              <StatCell
-                number={counts.originators.toLocaleString()}
-                label="Active Originators"
-                sub="Contributing to the canon"
-              />
-              <StatCell
-                number="Phase I"
-                label="Current Phase"
-                sub="First Expressions"
-              />
-              <StatCell
-                number={formatDateMono(latestCanon?.canon_date)}
-                label="Last Canonization"
-                sub={latestCanon?.id}
-              />
-            </div>
-          </div>
+    <div className="min-h-svh bg-bone">
+      {/* ── Title ─────────────────────────────────────────────────────── */}
+      <section className="bg-bone">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-b border-ink/20">
+          <h1 className="type-monument text-[56px] md:text-[88px] lg:text-[104px] text-ink">
+            The Canon
+          </h1>
+          <p className="pb-2 text-[20px] md:text-[26px] text-ink">
+            {counts.canon.toLocaleString()} works
+            <span className="mx-3 text-ink/30">/</span>
+            {counts.originators.toLocaleString()} Originators
+          </p>
         </div>
       </section>
 
-      {/* ── Filter bar ──────────────────────────────────────────────────── */}
-      <section className="border-b border-ink/10 bg-bone">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-5">
-          <div className="flex flex-wrap items-end gap-4">
-            <span className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/55 pb-3 mr-2">
-              Filters
-            </span>
-            <FilterDropdown
-              label="Phase"
-              value={phaseFilter}
-              options={phaseOptions}
-              onChange={(v) => updatePhase(v as PhaseFilter)}
-            />
-            <FilterDropdown
-              label="Status"
-              value={statusFilter}
-              options={statusOptions}
-              onChange={(v) => {
-                setStatusFilter(v);
-                setPage(1);
-                pushUrl({ status: v, page: 1 });
-              }}
-            />
-            <FilterDropdown
-              label="Originator"
-              value={originatorFilter}
-              options={originatorOptions}
-              onChange={(v) => {
-                setOriginatorFilter(v);
-                setPage(1);
-                pushUrl({ originator: v, page: 1 });
-              }}
-            />
-            <FilterDropdown
-              label="Medium"
-              value={mediumFilter}
-              options={mediumOptions}
-              onChange={(v) => {
-                setMediumFilter(v);
-                setPage(1);
-                pushUrl({ medium: v, page: 1 });
-              }}
-            />
-            <FilterDropdown
-              label="Autonomy Tier"
-              value={tierFilter}
-              options={tierOptions}
-              onChange={(v) => {
-                setTierFilter(v);
-                setPage(1);
-                pushUrl({ tier: v, page: 1 });
-              }}
-            />
-            <FilterDropdown
-              label="Date"
-              value={dateSort}
-              options={dateOptions}
-              onChange={(v) => {
-                setDateSort(v as "NEWEST" | "OLDEST");
-                pushUrl({ sort: v as "NEWEST" | "OLDEST" });
-              }}
-            />
-            <button
-              onClick={() => {
-                setPhaseFilter("ALL");
-                setStatusFilter("CANONIZED");
-                setOriginatorFilter("ALL");
-                setMediumFilter("ALL");
-                setTierFilter("ALL");
-                setDateSort("NEWEST");
-                setQuery("");
-                setPage(1);
-                router.replace("/canon", { scroll: false });
-              }}
-              className="ml-auto text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60 hover:text-ink underline underline-offset-[6px] pb-3"
-            >
-              Clear All
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Display mode + search ───────────────────────────────────────── */}
-      <section className="border-b border-ink/10 bg-bone">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-4 flex flex-wrap items-center gap-4">
-          <span className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/55 mr-2">
-            Display Mode
-          </span>
-          <div className="flex items-stretch border border-ink/20 bg-bone">
-            <button
-              type="button"
-              onClick={() => updateMode("grid")}
-              className={`flex items-center gap-2.5 px-4 py-2.5 text-[11px] font-sans uppercase tracking-[0.18em] transition-colors ${
-                mode === "grid"
-                  ? "bg-ink text-bone"
-                  : "text-ink/55 hover:text-ink"
-              }`}
-            >
-              <ModeIcon kind="grid" />
-              Archive Grid
-            </button>
-            <button
-              type="button"
-              onClick={() => updateMode("signal")}
-              className={`flex items-center gap-2.5 px-4 py-2.5 text-[11px] font-sans uppercase tracking-[0.18em] border-l border-ink/20 transition-colors ${
-                mode === "signal"
-                  ? "bg-ink text-bone"
-                  : "text-ink/55 hover:text-ink"
-              }`}
-            >
-              <ModeIcon kind="signal" />
-              Signal View
-            </button>
-          </div>
-          <div className="flex-1 min-w-[240px] max-w-md">
+      {/* ── Toolbar: search, filters, view ──────────────────────────────── */}
+      <section className="bg-bone sticky top-[64px] md:top-[76px] z-30">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 border-b border-ink/20 flex flex-wrap items-stretch gap-x-6">
+          <label className="flex items-center gap-3 py-3 flex-1 min-w-[220px] max-w-[360px] md:border-r md:border-ink/15 md:pr-6">
+            <SearchIcon size={18} className="text-ink/70 shrink-0" />
+            <span className="sr-only">Search works</span>
             <input
               type="text"
-              placeholder="Search works, originators, titles..."
+              placeholder="Search works, titles, Originators"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full text-[13px] font-sans text-ink bg-bone border border-ink/20 focus:border-ink/50 outline-none px-4 py-2.5"
+              className="w-full bg-transparent outline-none text-[16px] text-ink placeholder:text-ink/55 py-1.5"
             />
-          </div>
+          </label>
           <button
             type="button"
-            onClick={() => setShowTimeline((v) => !v)}
-            aria-pressed={showTimeline}
-            className="ml-auto inline-flex items-center gap-3 text-[11px] font-sans uppercase tracking-[0.22em] text-ink/65 hover:text-ink transition-colors"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            className={`flex items-center gap-2.5 px-4 my-2 text-[16px] font-medium transition-colors ${
+              showFilters ? "bg-ink text-bone" : "text-ink hover:bg-ink/[0.06]"
+            }`}
           >
-            View Timeline
-            <span
-              className={`inline-block w-8 h-4 rounded-full align-middle relative transition-colors ${
-                showTimeline
-                  ? "bg-ink border border-ink"
-                  : "bg-bone border border-ink/30"
+            <FiltersIcon size={17} />
+            Filters
+            {activeFilterCount > 0 ? (
+              <span className="type-catalogue !text-[12px] opacity-80">({activeFilterCount})</span>
+            ) : null}
+          </button>
+          <div role="tablist" aria-label="View" className="flex items-stretch gap-1 my-2 ml-auto">
+            {(
+              [
+                ["gallery", "Gallery"],
+                ["grid", "Archive"],
+                ["signal", "Signal"],
+              ] as [DisplayMode, string][]
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => updateMode(m)}
+                className={`px-4 text-[16px] font-medium transition-colors ${
+                  mode === m ? "bg-ink text-bone" : "text-ink/75 hover:text-ink hover:bg-ink/[0.06]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {showFilters ? (
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-5 border-b border-ink/20 bg-bone">
+            <div className="flex flex-wrap items-end gap-4">
+              <FilterDropdown label="Phase" value={phaseFilter} options={phaseOptions} onChange={(v) => updatePhase(v as PhaseFilter)} />
+              <FilterDropdown
+                label="Status"
+                value={statusFilter}
+                options={statusOptions}
+                onChange={(v) => {
+                  setStatusFilter(v);
+                  setPage(1);
+                  pushUrl({ status: v, page: 1 });
+                }}
+              />
+              <FilterDropdown
+                label="Originator"
+                value={originatorFilter}
+                options={originatorOptions}
+                onChange={(v) => {
+                  setOriginatorFilter(v);
+                  setPage(1);
+                  pushUrl({ originator: v, page: 1 });
+                }}
+              />
+              <FilterDropdown
+                label="Medium"
+                value={mediumFilter}
+                options={mediumOptions}
+                onChange={(v) => {
+                  setMediumFilter(v);
+                  setPage(1);
+                  pushUrl({ medium: v, page: 1 });
+                }}
+              />
+              <FilterDropdown
+                label="Autonomy Tier"
+                value={tierFilter}
+                options={tierOptions}
+                onChange={(v) => {
+                  setTierFilter(v);
+                  setPage(1);
+                  pushUrl({ tier: v, page: 1 });
+                }}
+              />
+              <FilterDropdown
+                label="Date"
+                value={dateSort}
+                options={dateOptions}
+                onChange={(v) => {
+                  setDateSort(v as "NEWEST" | "OLDEST");
+                  pushUrl({ sort: v as "NEWEST" | "OLDEST" });
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setPhaseFilter("ALL");
+                  setStatusFilter("CANONIZED");
+                  setOriginatorFilter("ALL");
+                  setMediumFilter("ALL");
+                  setTierFilter("ALL");
+                  setDateSort("NEWEST");
+                  setQuery("");
+                  setPage(1);
+                  router.replace("/canon", { scroll: false });
+                }}
+                className="ml-auto px-3 py-2.5 text-[15px] text-ink/70 hover:text-ink underline underline-offset-[6px]"
+              >
+                Clear all
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      {/* ── Archive mode: the research view's figures ────────────────── */}
+      {mode === "grid" ? (
+        <section className="bg-bone border-b border-ink/15">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-6 flex flex-wrap items-center justify-between gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 flex-1">
+              <StatCell number={counts.canon.toLocaleString()} label="Canonized Works" sub="Across all phases" />
+              <StatCell number={counts.originators.toLocaleString()} label="Originators" sub="Contributing to the canon" />
+              <StatCell number="Phase I" label="Current Phase" sub="First Expressions" />
+              <StatCell number={formatDateMono(latestCanon?.canon_date)} label="Last Canonization" sub={latestCanon?.id} />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTimeline((v) => !v)}
+              aria-pressed={showTimeline}
+              className={`px-4 py-2.5 text-[15px] font-medium transition-colors ${
+                showTimeline ? "bg-ink text-bone" : "text-ink border border-ink/30 hover:bg-ink/[0.06]"
               }`}
             >
-              <span
-                className={`absolute top-[3px] w-2.5 h-2.5 rounded-full transition-all ${
-                  showTimeline
-                    ? "left-[15px] bg-bone"
-                    : "left-[3px] bg-ink/30"
-                }`}
-              />
-            </span>
-          </button>
-        </div>
-      </section>
+              {showTimeline ? "Hide timeline" : "Show timeline"}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {/* ── Grid / Signal section ───────────────────────────────────────── */}
       <section
         id="canon-grid"
-        className="max-w-7xl mx-auto px-5 md:px-8 pt-6 pb-10 scroll-mt-24"
+        className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-12 pb-16 scroll-mt-40"
       >
-        {mode === "grid" ? (
+        {mode === "gallery" ? (
+          <>
+            {filtered.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 md:gap-x-8 gap-y-12 md:gap-y-16">
+                {pageWorks.map((work) => (
+                  <GalleryCard key={work.id} work={work} qs={currentQs()} />
+                ))}
+              </div>
+            ) : (
+              <p className="border border-ink/15 p-16 text-center text-[16px] text-ink/65">
+                {canon.length === 0
+                  ? "The canon is empty. The Evaluation Council has not yet rendered its first verdict."
+                  : "No works match these filters."}
+              </p>
+            )}
+            {totalPages > 1 ? (
+              <div className="mt-14 flex items-center justify-between gap-6 border-t border-ink/20 pt-6">
+                <p className="text-[15px] text-ink/70">
+                  {filtered.length.toLocaleString()} works
+                </p>
+                <Pagination total={filtered.length} perPage={PER_PAGE} current={safePage} onChange={updatePage} />
+              </div>
+            ) : null}
+          </>
+        ) : mode === "grid" ? (
           <>
             <div className="flex items-center justify-between mb-6">
               <p className="text-[11px] font-sans uppercase tracking-[0.22em] text-ink/65">
@@ -1015,44 +1023,6 @@ function Pagination({
 
 /* ─── Mode toggle icons ──────────────────────────────────────────────────── */
 
-function ModeIcon({ kind }: { kind: "grid" | "signal" }) {
-  const p = {
-    width: 11,
-    height: 11,
-    viewBox: "0 0 16 16",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.25,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  switch (kind) {
-    case "grid":
-      return (
-        <svg {...p}>
-          <rect x="2" y="2" width="5" height="5" />
-          <rect x="9" y="2" width="5" height="5" />
-          <rect x="2" y="9" width="5" height="5" />
-          <rect x="9" y="9" width="5" height="5" />
-        </svg>
-      );
-    case "signal":
-      return (
-        <svg {...p}>
-          <polyline points="2,10 5,6 7,11 10,3 13,8" />
-        </svg>
-      );
-  }
-}
-
-/* ─── Signal View ────────────────────────────────────────────────────────── */
-
-/** Activity timeline. Each verdict is a preview thumbnail plotted by its
- *  canon_date along the X axis. Canonized rise from a center axis,
- *  rejected fall below it. Date labels live in a dedicated middle band
- *  so thumbnails never trample them. The whole timeline pans
- *  horizontally and zooms in/out — you can scroll deep into a council
- *  round to see each verdict, or zoom out for the full canon arc. */
 function SignalView({
   canon,
   rejected,
@@ -1575,5 +1545,45 @@ function SignalView({
         Drag or two-finger scroll to pan · Pinch or ⌘-scroll to zoom · Click a thumbnail to read the work
       </p>
     </div>
+  );
+}
+
+/* ─── Gallery card ───────────────────────────────────────────────────────── */
+
+/** A work at a size where it can be seen: the capture, the title, the
+ *  Originator and the year. Everything else is one click away. */
+function GalleryCard({ work, qs }: { work: Work; qs?: string }) {
+  const isText = work.output_type === "text" || work.output_type === "ascii";
+  const yearOf = (work.canon_date || work.created_at || "").slice(0, 4);
+  return (
+    <Link href={workHrefWithQs(work.id, qs)} className="group block">
+      <div className="aspect-square overflow-hidden bg-ink border border-ink/10">
+        <div className="w-full h-full group-hover:scale-[1.012] transition-transform duration-700 motion-safe-only [&_img]:w-full [&_img]:h-full [&_img]:object-contain">
+          <GalleryPreviewImg
+            src={`/previews/${work.id}.png`}
+            alt={`${work.title || work.id}, by ${originatorName(work.originator_name, work.originator_id)}`}
+            workId={work.id}
+            textPayload={isText ? work.output_payload : null}
+            textOutputType={work.output_type === "ascii" ? "ascii" : work.output_type === "text" ? "text" : null}
+          />
+        </div>
+      </div>
+      <div className="mt-4 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          {hasTitle(work.title) ? (
+            <p className="font-display italic text-[24px] md:text-[28px] leading-tight text-ink break-words">
+              {work.title}
+            </p>
+          ) : (
+            <p className="type-catalogue !text-[15px] pt-1 text-ink">{work.id}</p>
+          )}
+          <p className="mt-1 text-[16px] text-ink/70">
+            {originatorName(work.originator_name, work.originator_id)}
+            {yearOf ? `, ${yearOf}` : ""}
+          </p>
+        </div>
+        <ArrowRight size={18} className="shrink-0 mt-2 text-ink/50 group-hover:text-ink transition-colors" />
+      </div>
+    </Link>
   );
 }

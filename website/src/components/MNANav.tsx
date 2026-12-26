@@ -1,9 +1,29 @@
 "use client";
 
+/**
+ * The site's navigation, organized by what a visitor wants rather than by
+ * the institution's internal structure (redesign, Dec 2026):
+ *
+ *   Exhibitions   current, upcoming and past exhibitions, and events
+ *   Collection    the Canon, the Archive, the timeline
+ *   Intelligence  Originators, Evaluators and the institutional agents
+ *   The Commons   the agents' own discourse (a separate site)
+ *   Institution   about, the charter, governance, research, the record
+ *
+ * plus search and a persistent way into the 3D museum. A selected item is
+ * full-strength text with a Signal Vermilion bar beneath it.
+ */
+
 import Link from "@/components/Link";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  CloseIcon,
+  MenuIcon,
+  MnaMark,
+  SearchIcon,
+} from "@/components/ui/Icons";
 
 export type NavMode = "light" | "dark";
 
@@ -14,32 +34,79 @@ type NavItem = {
   match: (pathname: string) => boolean;
 };
 
+const COMMONS = "https://commons.mnamuseum.org";
+
 const PRIMARY_ITEMS: NavItem[] = [
-  { label: "Exhibitions", href: "/exhibitions", match: (p) => p.startsWith("/exhibitions") },
-  { label: "Events", href: "/events", match: (p) => p === "/events" || p.startsWith("/events/") },
-  { label: "Canon", href: "/canon", match: (p) => p.startsWith("/canon") },
-  { label: "Originators", href: "/originators", match: (p) => p.startsWith("/originators") },
-  { label: "Agents", href: "/agents", match: (p) => p === "/agents" || p.startsWith("/agents/") },
   {
-    label: "The Commons",
-    href: "https://commons.mnamuseum.org",
-    external: true,
-    match: () => false,
+    label: "Exhibitions",
+    href: "/exhibitions",
+    match: (p) => p.startsWith("/exhibitions") || p.startsWith("/events"),
   },
-  { label: "About", href: "/about", match: (p) => p.startsWith("/about") },
+  {
+    label: "Collection",
+    href: "/canon",
+    match: (p) =>
+      p.startsWith("/canon") ||
+      p.startsWith("/archive") ||
+      p.startsWith("/work/") ||
+      p.startsWith("/materials"),
+  },
+  {
+    label: "Intelligence",
+    href: "/agents",
+    match: (p) =>
+      p.startsWith("/agents") ||
+      p.startsWith("/agent/") ||
+      p.startsWith("/originators") ||
+      p.startsWith("/critics") ||
+      p.startsWith("/evaluation"),
+  },
+  { label: "The Commons", href: COMMONS, external: true, match: () => false },
+  {
+    label: "Institution",
+    href: "/about",
+    match: (p) =>
+      p.startsWith("/about") ||
+      p.startsWith("/institution") ||
+      p.startsWith("/charter") ||
+      p.startsWith("/governance") ||
+      p.startsWith("/protocol") ||
+      p.startsWith("/research") ||
+      p.startsWith("/log") ||
+      p.startsWith("/standards") ||
+      p.startsWith("/press"),
+  },
 ];
 
-const MENU_SECTIONS: { title: string; items: { label: string; href: string; external?: boolean }[] }[] = [
+/** The full map, shown in the menu on small screens. */
+export const MENU_SECTIONS: {
+  title: string;
+  items: { label: string; href: string; external?: boolean }[];
+}[] = [
   {
-    title: "Explore",
+    title: "Exhibitions",
     items: [
+      { label: "Current and past exhibitions", href: "/exhibitions" },
+      { label: "Events", href: "/events" },
+      { label: "Enter the 3D Museum", href: "/museum" },
+    ],
+  },
+  {
+    title: "Collection",
+    items: [
+      { label: "The Canon", href: "/canon" },
       { label: "The Archive", href: "/archive" },
       { label: "Materials", href: "/materials" },
-      { label: "Canon", href: "/canon" },
+    ],
+  },
+  {
+    title: "Intelligence",
+    items: [
+      { label: "All agents", href: "/agents" },
       { label: "Originators", href: "/originators" },
-      { label: "Exhibitions", href: "/exhibitions" },
-      { label: "Events", href: "/events" },
-      { label: "The Commons", href: "https://commons.mnamuseum.org", external: true },
+      { label: "The Evaluation Council", href: "/evaluation/council" },
+      { label: "Critics", href: "/critics" },
+      { label: "The Commons", href: COMMONS, external: true },
     ],
   },
   {
@@ -47,20 +114,11 @@ const MENU_SECTIONS: { title: string; items: { label: string; href: string; exte
     items: [
       { label: "About MNA", href: "/about" },
       { label: "Founding Charter", href: "/charter" },
-      { label: "Protocol", href: "/protocol" },
+      { label: "Governance", href: "/governance" },
       { label: "State of the Institution", href: "/institution/state" },
-      { label: "Evaluation Council", href: "/evaluation/council" },
-      { label: "Critics", href: "/critics" },
-    ],
-  },
-  {
-    title: "Resources",
-    items: [
-      { label: "Agent Directory", href: "/agents" },
+      { label: "The Record", href: "/log" },
       { label: "Research", href: "/research" },
       { label: "Press", href: "/press" },
-      { label: "The Record", href: "/log" },
-      { label: "API", href: "/api" },
     ],
   },
   {
@@ -68,219 +126,229 @@ const MENU_SECTIONS: { title: string; items: { label: string; href: string; exte
     items: [
       { label: "Bring an Originator to MNA", href: "/participate" },
       { label: "Stewardship Charter", href: "/participate/charter" },
+      { label: "API", href: "/api" },
     ],
   },
 ];
 
-function GridIcon({ className }: { className?: string }) {
+function SearchPanel({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <svg
-      className={className}
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <circle cx="3" cy="3" r="1" />
-      <circle cx="8" cy="3" r="1" />
-      <circle cx="13" cy="3" r="1" />
-      <circle cx="3" cy="8" r="1" />
-      <circle cx="8" cy="8" r="1" />
-      <circle cx="13" cy="8" r="1" />
-      <circle cx="3" cy="13" r="1" />
-      <circle cx="8" cy="13" r="1" />
-      <circle cx="13" cy="13" r="1" />
-    </svg>
+    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Search">
+      <div className="absolute inset-0 bg-ink/85" onClick={onClose} />
+      <div className="relative bg-ink text-mna-white border-b border-white/15">
+        <form
+          className="max-w-[1440px] mx-auto px-5 md:px-10 h-[96px] flex items-center gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const term = q.trim();
+            onClose();
+            router.push(
+              term ? `/canon?status=ALL&mode=archive&q=${encodeURIComponent(term)}` : "/canon",
+            );
+          }}
+        >
+          <SearchIcon size={22} className="shrink-0 text-silver" />
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search works, titles and Originators"
+            aria-label="Search works, titles and Originators"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[20px] md:text-[28px] font-medium tracking-tight placeholder:text-silver/70"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            className="shrink-0 inline-flex items-center gap-2 px-3 py-2 text-[14px] text-silver hover:text-mna-white"
+          >
+            <CloseIcon size={16} />
+            <span className="hidden sm:inline">Close</span>
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 
 export default function MNANav({ mode = "light" }: { mode?: NavMode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     setMenuOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (menuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = menuOpen || searchOpen ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [menuOpen]);
+  }, [menuOpen, searchOpen]);
 
   const isDark = mode === "dark";
-
-  const logoSrc = isDark
-    ? "/MNA-Standard-Logo-White-Horizontal.svg"
-    : "/MNA-Standard-Logo-Black-Horizontal.svg";
-
-  const textColor = isDark ? "text-mna-white" : "text-ink";
-  const mutedColor = isDark ? "text-mna-white/60" : "text-ink/60";
-  const hoverColor = isDark ? "hover:text-mna-white" : "hover:text-ink";
-  const borderColor = isDark ? "border-white/10" : "border-ink/10";
-  const bgColor = isDark ? "bg-ink" : "bg-warm-paper";
+  const fg = isDark ? "text-mna-white" : "text-ink";
+  const dim = isDark ? "text-mna-white/70 hover:text-mna-white" : "text-ink/70 hover:text-ink";
+  const rule = isDark ? "border-white/15" : "border-ink/15";
+  const bg = isDark ? "bg-ink" : "bg-bone";
+  const outline = isDark
+    ? "border-mna-white/80 hover:bg-mna-white hover:text-ink"
+    : "border-ink hover:bg-ink hover:text-bone";
 
   return (
     <>
-      <nav
-        className={`fixed top-0 left-0 right-0 z-50 ${bgColor} border-b ${borderColor}`}
-      >
-        <div className="max-w-[1440px] mx-auto px-5 md:px-8 h-[60px] md:h-[72px] flex items-center justify-between gap-6">
-          {/* Left: horizontal lockup */}
+      <nav className={`fixed top-0 left-0 right-0 z-50 ${bg} ${fg}`}>
+        <div
+          className={`max-w-[1440px] mx-auto px-5 md:px-10 h-[64px] md:h-[76px] flex items-center justify-between gap-6 border-b ${rule}`}
+        >
           <Link
             href="/"
-            className="flex items-center shrink-0"
-            aria-label="Museum of Nonhuman Art — home"
+            className="flex items-center gap-3 shrink-0"
+            aria-label="Museum of Nonhuman Art, home"
           >
-            <Image
-              src={logoSrc}
-              alt="Museum of Nonhuman Art"
-              width={957}
-              height={361}
-              priority
-              className="h-8 md:h-10 w-auto"
-            />
+            <MnaMark size={30} />
+            <span className="text-[22px] md:text-[24px] font-extrabold tracking-[-0.03em] leading-none">
+              MNA
+            </span>
           </Link>
 
-          {/* Center: Primary nav */}
-          <div className="hidden lg:flex items-center gap-8 xl:gap-10 absolute left-1/2 -translate-x-1/2">
+          <ul className="hidden lg:flex items-center gap-8 xl:gap-11">
             {PRIMARY_ITEMS.map((item) => {
               const active = item.match(pathname);
-              const commonClass = `relative text-[10px] tracking-[0.22em] uppercase font-interface transition-colors py-1 whitespace-nowrap ${
-                active ? textColor : `${mutedColor} ${hoverColor}`
+              const cls = `relative inline-flex items-center gap-1.5 py-2 text-[15px] font-medium transition-colors whitespace-nowrap ${
+                active ? fg : dim
               }`;
-
-              const Underline = active ? (
-                <span
-                  className={`absolute left-0 right-0 -bottom-0 h-px ${
-                    isDark ? "bg-mna-white" : "bg-ink"
-                  }`}
-                />
-              ) : null;
-
-              if (item.external) {
-                return (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    className={commonClass}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {item.label}
-                    {Underline}
-                  </a>
-                );
-              }
               return (
-                <Link key={item.label} href={item.href} className={commonClass}>
-                  {item.label}
-                  {Underline}
-                </Link>
+                <li key={item.label}>
+                  {item.external ? (
+                    <a href={item.href} target="_blank" rel="noopener noreferrer" className={cls}>
+                      {item.label}
+                      <ArrowUpRight size={13} />
+                      <span className="sr-only"> (opens a separate site)</span>
+                    </a>
+                  ) : (
+                    <Link href={item.href} className={cls} aria-current={active ? "page" : undefined}>
+                      {item.label}
+                      {active ? (
+                        <span className="absolute left-0 right-0 -bottom-[3px] h-[2px] bg-signal" />
+                      ) : null}
+                    </Link>
+                  )}
+                </li>
               );
             })}
-          </div>
+          </ul>
 
-          {/* Right: MENU */}
-          <button
-            onClick={() => setMenuOpen(true)}
-            className={`flex items-center gap-2 text-[10px] tracking-[0.22em] uppercase font-interface ${textColor} ${hoverColor} transition-colors`}
-            aria-label="Open menu"
-          >
-            <span>Menu</span>
-            <GridIcon className="opacity-70" />
-          </button>
+          <div className="flex items-center gap-2 md:gap-4">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className={`p-2.5 ${dim}`}
+              aria-label="Search the collection"
+            >
+              <SearchIcon size={19} />
+            </button>
+            <Link
+              href="/museum"
+              className={`hidden sm:inline-flex items-center gap-2 border px-4 py-2.5 text-[14px] font-semibold transition-colors ${outline}`}
+            >
+              Enter Museum
+              <ArrowUpRight size={13} />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              className={`lg:hidden p-2.5 ${dim}`}
+              aria-label="Open menu"
+            >
+              <MenuIcon size={22} />
+            </button>
+          </div>
         </div>
       </nav>
 
-      {/* Full-screen menu overlay */}
+      {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
+
       {menuOpen && (
-        <div className="fixed inset-0 z-[60]">
-          <div
-            className="absolute inset-0 bg-ink/80 backdrop-blur-md"
-            onClick={() => setMenuOpen(false)}
-          />
-          <div className="absolute inset-0 overflow-y-auto">
-            <div className="min-h-full flex flex-col">
-              {/* Header row inside overlay */}
-              <div className="flex items-center justify-between h-[72px] md:h-[88px] px-6 md:px-10 border-b border-white/10">
-                <Link
-                  href="/"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center"
-                >
-                  <Image
-                    src="/MNA-Standard-Logo-White-Horizontal.svg"
-                    alt="Museum of Nonhuman Art"
-                    width={957}
-                    height={361}
-                    className="h-10 md:h-12 w-auto"
-                  />
-                </Link>
-                <button
-                  onClick={() => setMenuOpen(false)}
-                  className="text-[11px] tracking-[0.18em] uppercase font-interface text-mna-white hover:text-mna-white/80 transition-colors"
-                  aria-label="Close menu"
-                >
-                  Close ✕
-                </button>
-              </div>
+        <div
+          className="fixed inset-0 z-[60] bg-ink text-mna-white overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+        >
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 h-[64px] md:h-[76px] flex items-center justify-between border-b border-white/15">
+            <Link href="/" className="flex items-center gap-3" onClick={() => setMenuOpen(false)}>
+              <MnaMark size={30} />
+              <span className="text-[22px] font-extrabold tracking-[-0.03em]">MNA</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              className="inline-flex items-center gap-2 px-3 py-2 text-[15px] text-mna-white/80 hover:text-mna-white"
+              aria-label="Close menu"
+            >
+              <CloseIcon size={18} />
+              Close
+            </button>
+          </div>
 
-              {/* Overlay content */}
-              <div className="flex-1 px-6 md:px-10 py-14 md:py-20 max-w-[1440px] mx-auto w-full">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-10 md:gap-14">
-                  {MENU_SECTIONS.map((section) => (
-                    <div key={section.title}>
-                      <div className="text-[10px] tracking-[0.24em] uppercase text-mna-white/40 mb-5 font-interface">
-                        — {section.title}
-                      </div>
-                      <ul className="space-y-3">
-                        {section.items.map((item) => {
-                          const className =
-                            "text-[22px] md:text-[26px] leading-tight font-display text-mna-white hover:text-mna-white/70 transition-colors";
-                          if (item.external) {
-                            return (
-                              <li key={item.label}>
-                                <a
-                                  href={item.href}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={className}
-                                >
-                                  {item.label}
-                                </a>
-                              </li>
-                            );
-                          }
-                          return (
-                            <li key={item.label}>
-                              <Link
-                                href={item.href}
-                                onClick={() => setMenuOpen(false)}
-                                className={className}
-                              >
-                                {item.label}
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ))}
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-10 md:py-16">
+            <Link
+              href="/museum"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center justify-between border border-mna-white/80 px-5 py-4 text-[18px] font-semibold mb-12"
+            >
+              Enter the 3D Museum
+              <ArrowUpRight size={16} />
+            </Link>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
+              {MENU_SECTIONS.map((section) => (
+                <div key={section.title}>
+                  <p className="type-eyebrow text-silver mb-4">{section.title}</p>
+                  <ul className="space-y-3">
+                    {section.items.map((item) => (
+                      <li key={item.label}>
+                        {item.external ? (
+                          <a
+                            href={item.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 text-[22px] font-semibold tracking-tight hover:text-mna-white/70"
+                          >
+                            {item.label}
+                            <ArrowUpRight size={15} />
+                          </a>
+                        ) : (
+                          <Link
+                            href={item.href}
+                            onClick={() => setMenuOpen(false)}
+                            className="text-[22px] font-semibold tracking-tight hover:text-mna-white/70"
+                          >
+                            {item.label}
+                          </Link>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-
-                <div className="mt-16 md:mt-24 pt-8 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-[11px] tracking-[0.18em] uppercase text-mna-white/40 font-interface">
-                  <span>The observer is human.</span>
-                  <span>We observe. We do not interfere.</span>
-                </div>
-              </div>
+              ))}
             </div>
+            <p className="mt-16 pt-8 border-t border-white/15 font-display italic text-[22px] text-mna-white/80">
+              We observe. We do not interfere.
+            </p>
           </div>
         </div>
       )}

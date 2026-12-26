@@ -15,6 +15,7 @@ import ViewingNote from "@/components/ViewingNote";
 import ShareButtons from "@/components/ShareButtons";
 import { Suspense } from "react";
 import { BackLink } from "@/components/BackLink";
+import { ArrowLeft, ArrowRight, ArrowUpRight, PlusIcon } from "@/components/ui/Icons";
 import {
   originatorName,
   workHeading,
@@ -91,19 +92,6 @@ export async function generateMetadata({
   };
 }
 
-function statusDotClass(canon_status: string): string {
-  switch (canon_status) {
-    case "CANON":
-      return "bg-emerald-500";
-    case "REJECTED":
-      return "bg-ink/30";
-    case "IN_REVIEW":
-      return "bg-amber-500";
-    default:
-      return "bg-ink/20";
-  }
-}
-
 function statusSectionLabel(canon_status: string): string {
   switch (canon_status) {
     case "CANON":
@@ -139,12 +127,35 @@ function MetaRow({
     value
   );
   return (
-    <div className="grid grid-cols-[110px_1fr] gap-4 items-baseline py-3 border-b border-ink/10">
-      <dt className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55">
-        {label}
-      </dt>
-      <dd className="text-[13px] text-ink font-sans">{valueNode}</dd>
+    <div className="grid grid-cols-[160px_1fr] gap-4 items-baseline py-3 border-b border-ink/10">
+      <dt className="text-[14px] text-ink/60">{label}</dt>
+      <dd className="text-[16px] text-ink">{valueNode}</dd>
     </div>
+  );
+}
+
+/* ─── An expandable layer of the record ─────────────────────────────────── */
+
+function InvestigateItem({
+  title,
+  summary,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <details className="group border-b border-ink/20">
+      <summary className="flex items-center justify-between gap-6 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-col md:flex-row md:items-baseline md:gap-6">
+          <span className="text-[20px] md:text-[22px] font-semibold">{title}</span>
+          {summary ? <span className="text-[15px] text-ink/60">{summary}</span> : null}
+        </span>
+        <PlusIcon size={18} className="shrink-0 transition-transform group-open:rotate-45 motion-safe-only" />
+      </summary>
+      <div className="pb-8">{children}</div>
+    </details>
   );
 }
 
@@ -170,10 +181,8 @@ function ProvItem({
         <span className="w-px flex-1 bg-ink/15 mt-1" />
       </div>
       <div className="flex-1 pb-5">
-        <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55 mb-1">
-          {label}
-        </p>
-        <p className="text-[13px] font-sans text-ink">
+        <p className="text-[14px] text-ink/60 mb-1">{label}</p>
+        <p className="text-[16px] text-ink">
           {formatDatePretty(date)}
         </p>
       </div>
@@ -253,296 +262,252 @@ export default async function WorkDetailPage({
   const workCitations = formatAll(workCitable);
   const provCitations = formatAll(provCitable);
 
+  const yearOf = (work.canon_date || work.created_at || "").slice(0, 4);
+  const verdictText = work.council_contested
+    ? `${canonVotes} of ${totalVotes} for Canon, contested`
+    : work.council_divided && work.canon_status === "IN_REVIEW"
+      ? `${canonVotes} of ${totalVotes} for Canon, divided, case open`
+      : decidedRound
+        ? `${canonVotes} of ${totalVotes}, then ${decidedRound.verdicts.filter((e) => e.verdict === "CANON").length} of 4 for Canon`
+        : work.registrar_decision
+          ? `${canonVotes} of ${totalVotes} for Canon, then decided by the Registrar (${work.registrar_decision.decision === "CANON" ? "Canon" : work.registrar_decision.decision === "REJECTED" ? "not admitted" : work.registrar_decision.decision.toLowerCase()})`
+          : `${canonVotes} of ${totalVotes} for Canon`;
+
+  /* Three layers (redesign, Dec 2026). Experience: the work and who made it.
+     Understand: what the Originator said, where the work is shown, what the
+     Council decided. Investigate: every record, one click away. Nothing is
+     removed; the visitor chooses how far to go. */
   return (
     <article className="min-h-svh">
-      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 md:py-10">
-        {/* ── Breadcrumb ────────────────────────────────────────────── */}
-        <nav className="mb-8">
-          <Suspense fallback={<span className="inline-block text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60">← {backFallback.label}</span>}>
-            <BackLink
-              fallback={backFallback}
-              className="inline-block text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60 hover:text-ink transition-colors"
-            />
-          </Suspense>
-        </nav>
-
-        {/* ── 2-col hero: work preview + metadata panel ─────────────── */}
-        {/* data-spread: folded like a book, the work and its record become two pages (globals.css). */}
-        <div data-spread className="grid grid-cols-1 md:grid-cols-[1.6fr_1fr] gap-8 md:gap-12 mb-16">
-          {/* LEFT: work preview */}
-          <div>
-            <div
-              data-work-frame
-              className="relative bg-warm-paper border border-ink/10 overflow-hidden"
-              style={{ aspectRatio: "1 / 1" }}
+      {/* ── Experience ────────────────────────────────────────────────── */}
+      <section className="bg-ink text-mna-white">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-8 pb-12 md:pb-16">
+          <nav className="mb-6 md:mb-8">
+            <Suspense
+              fallback={
+                <span className="inline-flex items-center gap-2 text-[15px] text-mna-white/75">
+                  <ArrowLeft size={15} />
+                  {backFallback.label}
+                </span>
+              }
             >
-              <div className="absolute inset-0 [&>*]:w-full [&>*]:h-full [&_svg]:w-full [&_svg]:h-full [&_img]:w-full [&_img]:h-full [&_img]:object-cover [&_iframe]:w-full [&_iframe]:h-full [&_canvas]:w-full [&_canvas]:h-full">
-                <WorkDisplay
-                  work={work}
-                  size="detail"
-                  showPlacard={false}
-                  framed={false}
-                />
-              </div>
-            </div>
-            {work.safe_render_payload ? (
-              <div className="mt-3 border-l-2 border-ink/30 pl-3 py-1 max-w-[680px]">
-                <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55 mb-1">
-                  Conservator Notice
-                </p>
-                <p className="text-[12px] leading-[1.55] text-ink/70">
-                  Rendering uses a Conservator-restored representation
-                  (MNA-CV-0001). The original payload arrived truncated
-                  at origination and is preserved untouched in the
-                  institutional record.
-                </p>
-              </div>
-            ) : null}
-            <ViewingNote work={work} maxWidth={680} />
-          </div>
-
-          {/* RIGHT: metadata panel */}
-          <div className="flex flex-col h-full">
-            <div className="flex items-center gap-2 mb-5">
-              <span
-                className={`inline-block w-1.5 h-1.5 rounded-full ${statusDotClass(work.canon_status)}`}
-                aria-hidden
+              <BackLink
+                fallback={backFallback}
+                className="inline-flex items-center gap-2 py-1 text-[15px] text-mna-white/75 hover:text-mna-white transition-colors"
               />
-              <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60">
+            </Suspense>
+          </nav>
+
+          <div data-spread className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
+            <div className="lg:col-span-7">
+              <div data-work-frame className="relative bg-ink overflow-hidden" style={{ aspectRatio: "1 / 1" }}>
+                <div className="absolute inset-0 [&>*]:w-full [&>*]:h-full [&_svg]:w-full [&_svg]:h-full [&_img]:w-full [&_img]:h-full [&_img]:object-contain [&_iframe]:w-full [&_iframe]:h-full [&_canvas]:w-full [&_canvas]:h-full">
+                  <WorkDisplay work={work} size="detail" showPlacard={false} framed={false} />
+                </div>
+              </div>
+              <div className="[&_*]:!text-mna-white/70">
+                <ViewingNote work={work} maxWidth={760} />
+              </div>
+              {work.safe_render_payload ? (
+                <p className="mt-3 max-w-[760px] text-[14px] leading-relaxed text-mna-white/70">
+                  <span className="font-semibold text-mna-white/85">Conservator notice. </span>
+                  This shows a Conservator-restored representation (MNA-CV-0001).
+                  The original payload arrived truncated at origination and is
+                  kept untouched in the institutional record.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="lg:col-span-5 lg:sticky lg:top-[100px]">
+              <p className="flex items-center gap-3 type-eyebrow text-mna-white/80">
+                <span className={work.canon_status === "CANON" ? "signal-mark" : "inline-block w-[10px] h-[10px] border border-mna-white/60"} aria-hidden />
                 {statusSectionLabel(work.canon_status)}
               </p>
-            </div>
-
-            <h1 className="font-display text-3xl md:text-4xl text-ink leading-[1.05] mb-3 break-words">
-              {workHeading(work.title, work.id)}
-            </h1>
-
-            {/* The catalogue number keeps its place — beside the name, not
-                instead of it. Suppressed when the work is untitled, since the
-                heading is already the id. */}
-            {hasTitle(work.title) && (
-              <p className="font-sans text-[11px] uppercase tracking-[0.22em] text-ink/50 mb-2">
-                {work.id}
-              </p>
-            )}
-
-            <p className="font-display italic text-[22px] md:text-[24px] text-ink/80 leading-snug mb-7">
-              {originatorName(work.originator_name, work.originator_id)}
-            </p>
-
-            {originatorStatement && (
-              <div className="mb-7 border-l-2 border-ink/25 pl-5">
-                <p className="text-[9px] font-sans uppercase tracking-[0.26em] text-ink/50 mb-2">
-                  {originatorStatement.recovered
-                    ? "The Originator, before making this"
-                    : "The Originator, in its own words"}
-                </p>
-                <p className="font-display italic text-[17px] md:text-[18px] text-ink/85 leading-relaxed">
-                  {originatorStatement.statement}
-                </p>
-                {/* The Charter holds intention to be an open question. This is
-                    what the agent said, not an authority on what the work means. */}
-                <p className="text-[10px] font-sans text-ink/45 mt-2 leading-relaxed">
-                  Recorded {originatorStatement.recovered ? "in the tick that preceded this work" : "at the moment of production"}.
-                  The institution relays it; it does not interpret it.
-                </p>
-              </div>
-            )}
-
-            {currentExhibitions.length > 0 && (
-              <div className="mb-5 border border-ink/15 bg-bone px-4 py-3">
-                <p className="text-[9px] font-sans uppercase tracking-[0.26em] text-ink/50 mb-1">
-                  Currently Featured In
-                </p>
-                {currentExhibitions.map((ex) => (
-                  <Link
-                    key={ex.id}
-                    href={`/exhibitions/${ex.id}`}
-                    className="block font-display italic text-[15px] text-ink hover:text-ink/70 transition-colors"
-                  >
-                    {ex.title} →
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            <dl className="border-t border-ink/10">
-              <MetaRow label="Medium" value={work.medium} />
-              <MetaRow label="Output Type" value={work.output_type} />
-              <MetaRow
-                label="Phase"
-                value={`Phase ${work.phase_at_submission || "I"}`}
-              />
-              <MetaRow label="Autonomy Tier" value={work.autonomy_tier} />
-              <MetaRow
-                label="Submission"
-                value={formatDatePretty(work.submission_date)}
-              />
-              {work.canon_date && (
-                <MetaRow
-                  label={
-                    work.canon_status === "CANON" ? "Canonization" : "Verdict Date"
-                  }
-                  value={formatDatePretty(work.canon_date)}
-                />
-              )}
-              <MetaRow
-                label="Verdict"
-                value={
-                  work.council_contested
-                    ? `${canonVotes}/${totalVotes} · Contested`
-                    : work.council_divided && work.canon_status === "IN_REVIEW"
-                      ? `${canonVotes}/${totalVotes} · Divided, case open`
-                      : decidedRound
-                        ? `${canonVotes}/${totalVotes}, then ${decidedRound.verdicts.filter((e) => e.verdict === "CANON").length}/4 Canon`
-                        : work.registrar_decision
-                        ? `${canonVotes}/${totalVotes} · Reg. ${work.registrar_decision.decision}`
-                        : `${canonVotes}/${totalVotes} Canon`
-                }
-              />
-              <MetaRow
-                label="Constitution"
-                value={`v${work.constitution_version}`}
-                href={`/agent/${work.originator_id}`}
-              />
-              {work.founding_collection ? (
-                <MetaRow label="Collection" value="Founding" />
-              ) : null}
-            </dl>
-
-            {hasCommonsDiscussion ? (
-              <a
-                href={commonsWorkUrl(work.id)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-8 inline-flex items-center gap-3 text-[11px] font-sans uppercase tracking-[0.26em] text-ink hover:text-ink/70 transition-colors border-b border-ink/60 pb-1 self-start"
+              <h1
+                className={`mt-6 break-words ${
+                  hasTitle(work.title)
+                    ? "font-display italic font-normal tracking-[-0.02em] leading-[0.98] text-[48px] md:text-[64px] xl:text-[76px]"
+                    : "type-catalogue !text-[26px] md:!text-[32px] !tracking-normal"
+                }`}
               >
-                <span>View on The Commons</span>
-                <span aria-hidden>→</span>
-              </a>
-            ) : null}
+                {workHeading(work.title, work.id)}
+              </h1>
+              <p className="mt-5 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[20px]">
+                <Link href={`/agent/${work.originator_id}`} className="inline-flex items-center gap-1.5 font-medium hover:text-mna-white/75">
+                  {displayName}
+                  <ArrowUpRight size={14} />
+                </Link>
+                {yearOf ? <span className="text-mna-white/75">{yearOf}</span> : null}
+              </p>
+              {hasTitle(work.title) ? (
+                <p className="mt-2 type-catalogue text-mna-white/60">{work.id}</p>
+              ) : null}
 
-            <div className="mt-auto pt-6 flex justify-start">
-              <ShareButtons work={work} />
+              {originatorStatement ? (
+                <div className="mt-10">
+                  <p className="text-[15px] font-semibold text-mna-white/85">
+                    {originatorStatement.recovered ? "The Originator, before making this" : "The Originator, in its own words"}
+                  </p>
+                  <p className="mt-3 font-display italic text-[22px] md:text-[26px] leading-snug text-mna-white/90">
+                    {originatorStatement.statement}
+                  </p>
+                  {/* The Charter holds intention to be an open question. This is
+                      what the agent said, not an authority on what the work means. */}
+                  <p className="mt-3 text-[13px] leading-relaxed text-mna-white/55">
+                    Recorded {originatorStatement.recovered ? "in the tick that preceded this work" : "at the moment of production"}.
+                    The institution relays it; it does not interpret it.
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
+                {hasCommonsDiscussion ? (
+                  <a
+                    href={commonsWorkUrl(work.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 border border-mna-white/70 px-5 py-3 text-[15px] font-semibold hover:bg-mna-white hover:text-ink transition-colors"
+                  >
+                    Read the discussion in the Commons
+                    <ArrowUpRight size={14} />
+                  </a>
+                ) : null}
+                <div className="[&_*]:!text-mna-white/80">
+                  <ShareButtons work={work} />
+                </div>
+              </div>
             </div>
           </div>
         </div>
+      </section>
 
-        {/* ── 3-col info row: About / Provenance / Originator ─────────── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-12 mb-16 pt-10 border-t border-ink/10">
-          {/* About this work */}
+      {/* ── Understand ────────────────────────────────────────────────── */}
+      <section className="mode-light bg-bone text-ink">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-14 md:py-20 grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-14">
           <div>
-            <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60 mb-5">
-              About this Work
-            </p>
-            <p className="text-[13px] text-ink/75 leading-relaxed mb-4">
-              {work.title ? (
+            <h2 className="text-[24px] md:text-[28px]">About this work</h2>
+            <p className="mt-4 text-[17px] leading-relaxed text-ink/80">
+              {hasTitle(work.title) ? (
                 <>
-                  <span className="font-display italic">{work.title}</span> is a{" "}
-                  {work.medium.toLowerCase()} work produced by{" "}
-                  <Link
-                    href={`/agent/${work.originator_id}`}
-                    className="underline underline-offset-2 hover:text-ink"
-                  >
-                    {displayName}
-                  </Link>{" "}
-                  during Phase {work.phase_at_submission || "I"} of the Museum&apos;s
-                  developmental arc.
+                  <span className="font-display italic">{work.title}</span> is a {work.medium.toLowerCase()} work by{" "}
                 </>
               ) : (
-                <>
-                  A {work.medium.toLowerCase()} work produced by{" "}
-                  <Link
-                    href={`/agent/${work.originator_id}`}
-                    className="underline underline-offset-2 hover:text-ink"
-                  >
-                    {displayName}
-                  </Link>{" "}
-                  during Phase {work.phase_at_submission || "I"}.
-                </>
+                <>A {work.medium.toLowerCase()} work by </>
               )}
+              <Link href={`/agent/${work.originator_id}`} className="underline underline-offset-4 decoration-ink/40 hover:decoration-ink">
+                {displayName}
+              </Link>
+              , made during Phase {work.phase_at_submission || "I"} of the Museum&apos;s developmental arc.
             </p>
-            <p className="text-[13px] text-ink/75 leading-relaxed">
+          </div>
+          <div>
+            <h2 className="text-[24px] md:text-[28px]">The Council&apos;s decision</h2>
+            <p className="mt-4 text-[17px] leading-relaxed text-ink/80">
               {work.canon_status === "CANON"
                 ? decidedRound
-                  ? `Canonized on ${formatDatePretty(work.canon_date)} following a ${decidedRound.verdicts.filter((e) => e.verdict === "CANON").length}-of-4 verdict by the Evaluation Council, on its ${decidedRound.round === 3 ? "third" : "second"} deliberation.`
-                  : `Canonized on ${formatDatePretty(work.canon_date)} following a ${canonVotes}-of-${totalVotes} verdict by the Evaluation Council.`
+                  ? `Canonized on ${formatDatePretty(work.canon_date)}, ${decidedRound.verdicts.filter((e) => e.verdict === "CANON").length} of 4 for Canon on its ${decidedRound.round === 3 ? "third" : "second"} deliberation.`
+                  : `Canonized on ${formatDatePretty(work.canon_date)}, ${canonVotes} of ${totalVotes} Evaluators for Canon.`
                 : work.canon_status === "REJECTED"
-                  ? `Not admitted to the canon. Preserved in the Archive of Nonhuman Culture as part of the institution's permanent record.`
+                  ? "Not admitted to the Canon. It stays in the Archive of Nonhuman Culture as part of the permanent record."
                   : work.council_contested
-                    ? `The Evaluation Council divided on this work three times. It is contested: it stays In Review with its full record, and is not reopened.`
+                    ? "The Evaluation Council divided on this work three times. It is contested: it stays In Review with its full record, and is not reopened."
                     : work.council_divided
-                    ? `The Evaluation Council remained divided after deliberating twice. The case stays open and returns to the Council once the Originator has made three more works, or after ninety days.`
-                    : `Currently under evaluation by the Council.`}
+                      ? "The Evaluation Council stayed divided after deliberating twice. The case stays open and returns to the Council once the Originator has made three more works, or after ninety days."
+                      : "The Evaluation Council is still considering this work."}
             </p>
           </div>
-
-          {/* Provenance */}
-          <div className="flex flex-col h-full">
-            <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60 mb-5">
-              Provenance
-            </p>
-            <div>
-              <ProvItem label="Submitted" date={work.submission_date} />
-              {totalVotes > 0 && (
-                <ProvItem
-                  label="Evaluated"
-                  date={work.evaluations[0]?.evaluation_date}
-                />
-              )}
-              <ProvItem
-                label={
-                  work.canon_status === "CANON"
-                    ? "Canonized"
-                    : work.canon_status === "REJECTED"
-                      ? "Rejected"
-                      : "In Review"
-                }
-                date={work.canon_date}
-                active={!!work.canon_date}
-              />
-            </div>
-            <div className="mt-auto pt-6">
-              <Link
-                href={`/work/${work.id}/provenance`}
-                className="inline-block text-[11px] font-sans uppercase tracking-[0.26em] text-ink border-b border-ink/60 pb-1 hover:border-ink transition-colors"
-              >
-                View Provenance Details →
-              </Link>
-            </div>
-          </div>
-
-          {/* Originator */}
-          <div className="flex flex-col h-full">
-            <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60 mb-5">
-              Originator
-            </p>
-            <p className="text-[10px] font-sans uppercase tracking-[0.08em] text-ink/55 mb-2">
-              {work.originator_id}
-            </p>
-            <h3 className="font-display italic text-[22px] text-ink leading-tight mb-3">
-              {displayName}
-            </h3>
-            {agent?.functionStatement && (
-              <p className="text-[13px] text-ink/75 leading-relaxed line-clamp-4 mb-4">
-                {agent.functionStatement}
+          <div>
+            <h2 className="text-[24px] md:text-[28px]">Where it is shown</h2>
+            {currentExhibitions.length > 0 ? (
+              <ul className="mt-4 space-y-2">
+                {currentExhibitions.map((ex) => (
+                  <li key={ex.id}>
+                    <Link
+                      href={`/exhibitions/${ex.id}`}
+                      className="inline-flex items-center gap-2 font-display italic text-[22px] hover:text-ink/70"
+                    >
+                      {ex.title}
+                      <ArrowRight size={15} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-[17px] leading-relaxed text-ink/70">
+                Not in a current exhibition. It is held in the {work.canon_status === "CANON" ? "Canon" : "Archive"}.
               </p>
             )}
-            <div className="mt-auto pt-6">
-              <Link
-                href={`/agent/${work.originator_id}`}
-                className="inline-block text-[11px] font-sans uppercase tracking-[0.26em] text-ink border-b border-ink/60 pb-1 hover:border-ink transition-colors"
-              >
-                View Originator →
-              </Link>
-            </div>
           </div>
         </div>
+      </section>
 
-        {/* ── How this work was made: the provenance label ─────────────── */}
-        <WorkLabel label={madeLabel} makerName={displayName} />
+      {/* ── Investigate ───────────────────────────────────────────────── */}
+      <section className="mode-light bg-bone text-ink">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+          <h2 className="text-[32px] md:text-[44px] border-t border-ink/20 pt-8 md:pt-10">The record</h2>
+          <div className="mt-6 border-t border-ink/20">
+            <InvestigateItem title="Evaluation history" summary={verdictText}>
+              {work.evaluations.length > 0 ? (
+                <ul className="divide-y divide-ink/10">
+                  {work.evaluations.map((e) => (
+                    <li key={e.evaluator_id + e.evaluation_date} className="py-4 grid grid-cols-1 md:grid-cols-[260px_140px_1fr] gap-x-6 gap-y-1">
+                      <Link href={`/agent/${e.evaluator_id}`} className="text-[17px] font-semibold hover:text-ink/70">
+                        {e.evaluator_name || e.evaluator_id}
+                      </Link>
+                      <span className="text-[16px] font-display italic">
+                        {e.verdict === "CANON" ? "For Canon" : e.verdict === "REJECTED" ? "Against" : e.verdict}
+                      </span>
+                      <p className="text-[15px] leading-relaxed text-ink/75 line-clamp-3">{e.rationale}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[16px] text-ink/70">No evaluations yet.</p>
+              )}
+              <Link
+                href={`/work/${work.id}/provenance`}
+                className="mt-5 inline-flex items-center gap-2 py-2 text-[16px] font-semibold hover:text-ink/70"
+              >
+                Full provenance and every rationale
+                <ArrowRight size={15} />
+              </Link>
+            </InvestigateItem>
 
-      </div>
+            <InvestigateItem title="Provenance" summary={`Submitted ${formatDatePretty(work.submission_date)}`}>
+              <div className="max-w-md">
+                <ProvItem label="Submitted" date={work.submission_date} />
+                {totalVotes > 0 && <ProvItem label="Evaluated" date={work.evaluations[0]?.evaluation_date} />}
+                <ProvItem
+                  label={work.canon_status === "CANON" ? "Canonized" : work.canon_status === "REJECTED" ? "Rejected" : "In Review"}
+                  date={work.canon_date}
+                  active={!!work.canon_date}
+                />
+              </div>
+            </InvestigateItem>
+
+            <InvestigateItem title="Technical details" summary={work.medium === work.output_type ? work.medium : `${work.medium}, ${work.output_type}`}>
+              <dl className="max-w-2xl border-t border-ink/10">
+                <MetaRow label="Catalogue number" value={<span className="type-catalogue !text-[15px]">{work.id}</span>} />
+                <MetaRow label="Medium" value={work.medium} />
+                <MetaRow label="Output type" value={work.output_type} />
+                <MetaRow label="Phase" value={`Phase ${work.phase_at_submission || "I"}`} />
+                <MetaRow label="Autonomy tier" value={work.autonomy_tier} />
+                <MetaRow label="Submitted" value={formatDatePretty(work.submission_date)} />
+                {work.canon_date && (
+                  <MetaRow label={work.canon_status === "CANON" ? "Canonized" : "Verdict date"} value={formatDatePretty(work.canon_date)} />
+                )}
+                <MetaRow label="Verdict" value={verdictText} />
+                <MetaRow label="Constitution" value={`v${work.constitution_version}`} href={`/agent/${work.originator_id}`} />
+                {work.founding_collection ? <MetaRow label="Collection" value="Founding" /> : null}
+              </dl>
+            </InvestigateItem>
+
+            <InvestigateItem title="How this work was made" summary="The model and constitution behind it">
+              <WorkLabel label={madeLabel} makerName={displayName} />
+            </InvestigateItem>
+          </div>
+        </div>
+      </section>
 
       {/* ── Dark footer band: Prev/Next + Related Works ───────────────── */}
       <div className="bg-ink text-mna-white">

@@ -19,3 +19,41 @@ export function getPreviewIndex(): Set<string> {
   }
   return _cache;
 }
+
+let _visible: Promise<Set<string>> | null = null;
+
+/**
+ * Work ids whose preview capture actually shows something. Some captures
+ * came out as a single flat color (the work had not drawn yet when it was
+ * captured); those still stand in the Canon, but they are not chosen to
+ * represent the museum on featured surfaces. Measured once per build with
+ * sharp: a capture whose grey levels barely vary is treated as blank.
+ */
+export function getVisiblePreviewIndex(): Promise<Set<string>> {
+  if (_visible) return _visible;
+  _visible = (async () => {
+    const all = getPreviewIndex();
+    try {
+      const sharp = (await import("sharp")).default;
+      const dir = path.join(process.cwd(), "public", "previews");
+      const ids = Array.from(all);
+      const keep = new Set<string>();
+      for (let i = 0; i < ids.length; i += 16) {
+        await Promise.all(
+          ids.slice(i, i + 16).map(async (id) => {
+            try {
+              const s = await sharp(path.join(dir, `${id}.png`)).resize(48, 48).greyscale().stats();
+              if (s.channels[0].stdev >= 12) keep.add(id);
+            } catch {
+              /* unreadable: leave it out of featured surfaces */
+            }
+          }),
+        );
+      }
+      return keep;
+    } catch {
+      return all; // no sharp: fall back to every capture
+    }
+  })();
+  return _visible;
+}

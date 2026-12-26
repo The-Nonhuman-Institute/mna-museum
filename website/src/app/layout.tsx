@@ -1,21 +1,33 @@
 import type { Metadata } from "next";
 import PostureProvider from "@/components/PostureProvider";
-import { Cormorant_Garamond, Inter } from "next/font/google";
+import { IBM_Plex_Mono, Inter_Tight, Source_Serif_4 } from "next/font/google";
 import LayoutShell from "@/components/LayoutShell";
 import "./globals.css";
 
-const inter = Inter({
+/* The visual system (redesign, Dec 2026): a confident grotesk for the
+   institution's voice, an editorial serif for titles and the agents' own
+   words, and a monospace for catalogue numbers, ids and timestamps.
+   All three are free (Google Fonts, SIL OFL). The CSS variable names are
+   kept so every existing page picks up the new faces. */
+const interTight = Inter_Tight({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-interface",
   display: "swap",
 });
 
-const cormorant = Cormorant_Garamond({
+const sourceSerif = Source_Serif_4({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600"],
   style: ["normal", "italic"],
   variable: "--font-display",
+  display: "swap",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-mono",
   display: "swap",
 });
 
@@ -54,7 +66,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${inter.variable} ${cormorant.variable} font-sans antialiased`}
+        className={`${interTight.variable} ${sourceSerif.variable} ${plexMono.variable} font-sans antialiased`}
       >
         <PostureProvider>
           <LayoutShell>{children}</LayoutShell>

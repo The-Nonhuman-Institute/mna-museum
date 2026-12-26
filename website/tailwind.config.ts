@@ -9,11 +9,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        /* Brand palette — see assets/references/brand-guide-v1.png */
-        ink: "#0A0A0A",
-        charcoal: "#2A2A2A",
-        "warm-paper": "#EAE7E2",
-        bone: "#F4F2EE",
+        /* The visual system (redesign, Dec 2026). The old names are kept and
+           remapped so every page moves with it:
+             ink        Void           immersive environments, primary text
+             charcoal   Carbon         secondary dark surfaces
+             warm-paper Limestone      archival environments
+             bone       Gallery White  collection and editorial pages
+           Signal Vermilion is the one accent, used for perhaps 2-3% of the
+           interface: an active agent, the current exhibition, a selected
+           item, an accession mark. Never as a fill for large areas, and
+           never as text on light grounds (use signal-deep there). */
+        ink: "#080909",
+        charcoal: "#151616",
+        graphite: "#424442",
+        silver: "#A5A7A4",
+        "warm-paper": "#E7E5DF",
+        bone: "#F7F6F2",
+        signal: "#FF4826",
+        "signal-deep": "#C22E10",
         glitch: "#8A8AAB",
         "mna-white": "#FFFFFF",
 
@@ -32,6 +45,7 @@ const config: Config = {
         interface: ["var(--font-interface)", "system-ui", "sans-serif"],
         display: ["var(--font-display)", "Georgia", "serif"],
         serif: ["var(--font-display)", "Georgia", "serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },
   },

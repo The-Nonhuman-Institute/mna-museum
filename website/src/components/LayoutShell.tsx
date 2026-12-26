@@ -8,6 +8,7 @@ function getNavMode(pathname: string): "light" | "dark" {
   if (pathname === "/") return "dark";
   if (pathname.startsWith("/archive")) return "dark";
   if (/^\/work\/[^/]+\/provenance/.test(pathname)) return "dark";
+  if (/^\/work\/[^/]+\/?$/.test(pathname)) return "dark"; // the work is shown on Void
   if (pathname === "/exhibitions") return "dark"; // list page hero is bg-ink
   if (/^\/exhibitions\/[^/]+/.test(pathname)) return "dark";
   if (pathname === "/charter" || pathname.startsWith("/charter/")) return "dark";
@@ -61,7 +62,7 @@ export default function LayoutShell({
   return (
     <>
       <MNANav mode={navMode} />
-      <main className={`pt-[60px] md:pt-[72px] ${isDarkPage ? "mode-dark" : ""}`}>
+      <main className={`pt-[64px] md:pt-[76px] ${isDarkPage ? "mode-dark" : ""}`}>
         {children}
       </main>
       <MNAFooter mode="dark" />
