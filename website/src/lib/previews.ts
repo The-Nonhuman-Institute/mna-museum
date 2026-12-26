@@ -23,10 +23,11 @@ export function getPreviewIndex(): Set<string> {
 let _visible: Promise<Set<string>> | null = null;
 
 /**
- * Work ids whose preview capture actually shows something. Some captures
- * came out as a single flat color (the work had not drawn yet when it was
- * captured); those still stand in the Canon, but they are not chosen to
- * represent the museum on featured surfaces. Measured once per build with
+ * Work ids whose preview reads at a glance. Many works are quiet by design
+ * (near-black on black, a single thin line, a sound work's player); a
+ * recapture in Dec 2026 confirmed their previews are true. They stand in
+ * the Canon like any other work, but a small thumbnail of them reads as an
+ * empty square, so featured surfaces choose works that read at that size. Measured once per build with
  * sharp: a capture whose grey levels barely vary is treated as blank.
  */
 export function getVisiblePreviewIndex(): Promise<Set<string>> {
