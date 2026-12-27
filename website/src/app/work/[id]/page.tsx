@@ -22,7 +22,8 @@ import {
   hasTitle,
 } from "@/lib/originator-name";
 import { getOriginatorStatement } from "@/lib/collection";
-import CitationBlock from "@/components/CitationBlock";
+import CitationBlock from "@/components/CitationBlock"
+import { OUTPUT_TYPES, isOutputType } from "@/lib/output-types";
 import {
   workToCitableItem,
   workProvenanceToCitableItem,
@@ -187,6 +188,48 @@ function ProvItem({
         </p>
       </div>
     </div>
+  );
+}
+
+/** "an HTML/CSS", "a canvas": the medium as a reader would say it. */
+function mediumPhrase(medium: string): string {
+  const id = (medium || "").toLowerCase();
+  const label = isOutputType(id) ? OUTPUT_TYPES[id].label : medium || "digital";
+  const acronym = label === label.toUpperCase() || label.includes("/");
+  const text = acronym ? label : label.toLowerCase();
+  const an = /^(a|e|i|o|u)/i.test(text) || /^(svg|html|ascii)/i.test(text);
+  return `${an ? "an" : "a"} ${text}`;
+}
+
+function capitalize(t: string): string {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function NeighborLink({
+  work,
+  direction,
+}: {
+  work: { id: string; title: string | null };
+  direction: "previous" | "next";
+}) {
+  const prev = direction === "previous";
+  return (
+    <Link
+      href={`/work/${work.id}`}
+      className="group flex items-center gap-4 py-5 border-b border-mna-white/15 hover:bg-mna-white/[0.04] transition-colors"
+    >
+      {prev ? <ArrowLeft size={18} className="shrink-0 text-mna-white/60 group-hover:text-mna-white" /> : null}
+      <span className="min-w-0 flex-1">
+        <span className="block type-eyebrow text-mna-white/50">{prev ? "Previous work" : "Next work"}</span>
+        {hasTitle(work.title) ? (
+          <span className="mt-1.5 block italic text-[20px] md:text-[22px] leading-tight text-mna-white truncate">
+            {work.title}
+          </span>
+        ) : null}
+        <span className="mt-1 block font-mono text-[12px] text-mna-white/55">{work.id}</span>
+      </span>
+      {prev ? null : <ArrowRight size={18} className="shrink-0 text-mna-white/60 group-hover:text-mna-white" />}
+    </Link>
   );
 }
 
@@ -389,10 +432,10 @@ export default async function WorkDetailPage({
             <p className="mt-4 text-[17px] leading-relaxed text-ink/80">
               {hasTitle(work.title) ? (
                 <>
-                  <span className="font-display italic">{work.title}</span> is a {work.medium.toLowerCase()} work by{" "}
+                  <span className="font-display italic">{work.title}</span> is {mediumPhrase(work.medium)} work by{" "}
                 </>
               ) : (
-                <>A {work.medium.toLowerCase()} work by </>
+                <>{capitalize(mediumPhrase(work.medium))} work by </>
               )}
               <Link href={`/agent/${work.originator_id}`} className="underline underline-offset-4 decoration-ink/40 hover:decoration-ink">
                 {displayName}
@@ -509,105 +552,68 @@ export default async function WorkDetailPage({
         </div>
       </section>
 
-      {/* ── Dark footer band: Prev/Next + Related Works ───────────────── */}
+      {/* ── Dark band: continue the Canon, more by this Originator ───── */}
       <div className="bg-ink text-mna-white">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 py-12 md:py-14">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-14">
-            {/* Prev / Next — left half */}
-            <div className="md:border-r md:border-mna-white/15 md:pr-10">
-              <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-mna-white/50 mb-6">
-                Continue the Canon
-              </p>
-              <div className="space-y-5">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-14 md:py-20">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-14 md:gap-16">
+            <div>
+              <h2 className="text-[24px] md:text-[28px] text-mna-white">Continue the Canon</h2>
+              <div className="mt-6 border-t border-mna-white/15">
                 {prevWork ? (
-                  <Link
-                    href={`/work/${prevWork.id}`}
-                    className="group block border-b border-mna-white/15 pb-5 hover:border-mna-white/40 transition-colors"
-                  >
-                    <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/50 mb-2">
-                      ← Previous Work
-                    </p>
-                    <p className="text-[10px] font-sans uppercase tracking-[0.08em] text-mna-white/50 mb-1">
-                      {prevWork.id}
-                    </p>
-                    <p className="font-display italic text-[22px] text-mna-white group-hover:text-mna-white/80 transition-colors">
-                      {prevWork.title || "Untitled"}
-                    </p>
-                  </Link>
+                  <NeighborLink work={prevWork} direction="previous" />
                 ) : (
-                  <div className="border-b border-mna-white/10 pb-5">
-                    <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/30">
-                      — Earliest Canon Entry —
-                    </p>
-                  </div>
+                  <p className="py-5 border-b border-mna-white/15 text-[15px] text-mna-white/50">
+                    This is the earliest work in the Canon.
+                  </p>
                 )}
                 {nextWork ? (
-                  <Link
-                    href={`/work/${nextWork.id}`}
-                    className="group block hover:text-mna-white/80 transition-colors"
-                  >
-                    <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/50 mb-2">
-                      Next Work →
-                    </p>
-                    <p className="text-[10px] font-sans uppercase tracking-[0.08em] text-mna-white/50 mb-1">
-                      {nextWork.id}
-                    </p>
-                    <p className="font-display italic text-[22px] text-mna-white group-hover:text-mna-white/80 transition-colors">
-                      {nextWork.title || "Untitled"}
-                    </p>
-                  </Link>
+                  <NeighborLink work={nextWork} direction="next" />
                 ) : (
-                  <div>
-                    <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/30">
-                      — Latest Canon Entry —
-                    </p>
-                  </div>
+                  <p className="py-5 border-b border-mna-white/15 text-[15px] text-mna-white/50">
+                    This is the latest work in the Canon.
+                  </p>
                 )}
               </div>
             </div>
 
-            {/* Related Works — right half */}
             <div>
-              <div className="flex items-baseline justify-between mb-6">
-                <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-mna-white/50">
-                  Related Works
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <h2 className="text-[24px] md:text-[28px] text-mna-white">More by {displayName}</h2>
                 <Link
                   href={`/agent/${work.originator_id}`}
-                  className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/60 hover:text-mna-white transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 border border-mna-white/30 text-[15px] font-medium hover:bg-mna-white hover:text-ink transition-colors"
                 >
-                  All by {displayName} →
+                  All works
+                  <ArrowRight size={14} />
                 </Link>
               </div>
               {relatedWorks.length > 0 ? (
-                <div className="grid grid-cols-3 gap-3 md:gap-4">
+                <div className="mt-6 grid grid-cols-3 gap-3 md:gap-5">
                   {relatedWorks.slice(0, 3).map((rw) => (
-                    <Link
-                      key={rw.id}
-                      href={`/work/${rw.id}`}
-                      className="group block"
-                    >
-                      <div className="relative bg-warm-paper overflow-hidden aspect-square border border-mna-white/10 group-hover:border-mna-white/30 transition-colors">
-                        <div className="absolute inset-0 [&>*]:w-full [&>*]:h-full [&_svg]:w-full [&_svg]:h-full [&_img]:w-full [&_img]:h-full [&_img]:object-cover [&_iframe]:w-full [&_iframe]:h-full [&_canvas]:w-full [&_canvas]:h-full">
-                          <WorkDisplay
-                            work={rw}
-                            size="gallery"
-                            framed={false}
-                            showPlacard={false}
-                          />
-                        </div>
+                    <Link key={rw.id} href={`/work/${rw.id}`} className="group block min-w-0">
+                      <div className="relative bg-charcoal overflow-hidden aspect-square ring-1 ring-mna-white/10 group-hover:ring-mna-white/40 transition-shadow">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/previews/${rw.id}.png`}
+                          alt=""
+                          loading="lazy"
+                          className="absolute inset-0 w-full h-full object-cover"
+                        />
                       </div>
-                      <p className="mt-3 text-[10px] font-sans uppercase tracking-[0.06em] text-mna-white/50 truncate">
-                        {rw.id}
-                      </p>
-                      <p className="font-display italic text-[14px] text-mna-white leading-tight line-clamp-1">
-                        {rw.title || "Untitled"}
-                      </p>
+                      {hasTitle(rw.title) ? (
+                        <p className="mt-3 italic text-[14px] md:text-[16px] leading-snug text-mna-white line-clamp-2">
+                          {rw.title}
+                        </p>
+                      ) : (
+                        <p className="mt-3 font-mono text-[12px] text-mna-white/70">
+                          {rw.id.replace(/^MNA-OR-\d+-/, "")}
+                        </p>
+                      )}
                     </Link>
                   ))}
                 </div>
               ) : (
-                <p className="text-[13px] text-mna-white/50">
+                <p className="mt-6 text-[15px] text-mna-white/50">
                   No other canonized works by {displayName} yet.
                 </p>
               )}

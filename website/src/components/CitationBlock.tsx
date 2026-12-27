@@ -94,85 +94,72 @@ export default function CitationBlock({
 
   const displayUrl = currentVariant.url.replace(/^https?:\/\//, "");
 
+  const tab = (on: boolean) =>
+    `px-3 py-2 text-[14px] font-medium transition-colors ${
+      on ? "bg-mna-white text-ink" : "text-mna-white/65 hover:text-mna-white hover:bg-mna-white/[0.08]"
+    }`;
+
   return (
-    <section className="border-t border-mna-white/15 pt-6 mt-10">
-      {/* Heading row — eyebrow on the left, optional variant switcher
-          on the right (only when multiple labeled variants exist) */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-4">
-        <p className="text-[10px] font-sans uppercase tracking-[0.32em] text-mna-white/55">
-          {heading}
-        </p>
+    <section className="border-t border-mna-white/15 pt-10 mt-14">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 mb-5">
+        <h2 className="text-[24px] md:text-[28px] text-mna-white">{heading}</h2>
         {showVariantSwitcher ? (
-          <div className="flex items-baseline gap-x-4 text-[10px] font-sans uppercase tracking-[0.22em]">
-            {variantList.map((v, i) => {
+          <div role="group" aria-label="What to cite" className="flex flex-wrap gap-1">
+            {variantList.map((v) => {
               const isActive = currentVariant.key === v.key;
               return (
-                <span key={v.key} className="flex items-baseline gap-x-4">
-                  {i > 0 ? (
-                    <span aria-hidden className="text-mna-white/25">·</span>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setActiveVariantKey(v.key)}
-                    aria-pressed={isActive}
-                    className={`pb-0.5 border-b transition-colors uppercase tracking-[0.22em] ${
-                      isActive
-                        ? "border-mna-white text-mna-white"
-                        : "border-transparent text-mna-white/55 hover:text-mna-white/85"
-                    }`}
-                  >
-                    {v.label}
-                  </button>
-                </span>
+                <button
+                  key={v.key}
+                  type="button"
+                  onClick={() => setActiveVariantKey(v.key)}
+                  aria-pressed={isActive}
+                  className={tab(isActive)}
+                >
+                  {v.label}
+                </button>
               );
             })}
           </div>
         ) : null}
       </div>
 
-      {/* Format tabs — match the small institutional-tab convention */}
-      <div className="flex flex-wrap gap-x-5 gap-y-2 mb-4 text-[10px] font-sans uppercase tracking-[0.22em]">
-        {CITATION_FORMATS.map((f) => {
-          const isActive = active === f;
-          return (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setActive(f)}
-              className={`pb-1 border-b transition-colors uppercase tracking-[0.22em] ${
-                isActive
-                  ? "border-mna-white text-mna-white"
-                  : "border-transparent text-mna-white/55 hover:text-mna-white/85"
-              }`}
-            >
-              {f}
-            </button>
-          );
-        })}
+      <div role="group" aria-label="Citation format" className="flex flex-wrap gap-1 mb-4">
+        {CITATION_FORMATS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => setActive(f)}
+            aria-pressed={active === f}
+            className={tab(active === f)}
+          >
+            {f}
+          </button>
+        ))}
       </div>
 
-      {/* Citation body — monospace for BibTeX legibility, soft surface */}
+      {/* Monospace for BibTeX legibility */}
       <pre
-        className="text-[12px] leading-[1.65] text-mna-white/85 font-mono whitespace-pre-wrap break-words p-4 bg-mna-white/[0.04] border border-mna-white/10"
+        className="text-[13px] leading-[1.7] text-mna-white/85 font-mono whitespace-pre-wrap break-words p-4 md:p-5 bg-mna-white/[0.04] border border-mna-white/10"
         aria-label={`${active} citation`}
       >
         {currentVariant.citations[active]}
       </pre>
 
-      {/* Footer row: canonical URL on the left, copy affordance on the right */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-3 text-[10px] font-sans uppercase tracking-[0.22em]">
+      <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
         <a
           href={currentVariant.url}
-          className="text-mna-white/55 hover:text-mna-white/85 transition-colors break-all"
+          className="min-w-0 font-mono text-[12px] text-mna-white/55 hover:text-mna-white/85 transition-colors break-all"
         >
           {displayUrl}
         </a>
         <button
           type="button"
           onClick={onCopy}
-          className="text-mna-white/65 hover:text-mna-white transition-colors border-b border-mna-white/35 pb-0.5 uppercase tracking-[0.22em]"
+          className={`px-4 py-2.5 text-[15px] font-medium transition-colors ${
+            copied ? "bg-mna-white text-ink" : "border border-mna-white/30 text-mna-white hover:bg-mna-white hover:text-ink"
+          }`}
         >
-          {copied ? "Copied ✓" : "Copy →"}
+          {copied ? "Copied" : "Copy citation"}
         </button>
       </div>
     </section>
