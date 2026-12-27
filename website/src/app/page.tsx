@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { getCanonWorks, getSummary, type Work } from "@/lib/collection";
 import { getAllAgents } from "@/lib/agents";
 import { getActiveExhibition, getAllExhibitions } from "@/lib/exhibitions";
-import { getVisiblePreviewIndex } from "@/lib/previews";
+import { getPreviewIndex, getVisiblePreviewIndex } from "@/lib/previews";
 import { fetchHappening } from "@/lib/happening";
 import { hasTitle, isNamed } from "@/lib/originator-name";
 import TimeAgo from "@/components/ui/TimeAgo";
@@ -52,9 +52,9 @@ function WorkCaption({ work, tone }: { work: Work; tone: "dark" | "light" }) {
   return (
     <div className="mt-4">
       {hasTitle(work.title) ? (
-        <p className="font-display italic text-[22px] md:text-[26px] leading-tight">{work.title}</p>
+        <p className="font-display italic text-[17px] md:text-[26px] leading-tight">{work.title}</p>
       ) : (
-        <p className="type-catalogue !text-[15px] pt-1">{work.id}</p>
+        <p className="type-catalogue !text-[12px] md:!text-[15px] pt-1 break-all">{work.id}</p>
       )}
       <p className={`mt-1 text-[15px] ${sub}`}>
         {work.originator_name || work.originator_id}, {year(work)}
@@ -74,14 +74,14 @@ function SectionHead({
 }) {
   const rule = tone === "dark" ? "border-white/20" : "border-ink/20";
   return (
-    <div className={`flex items-end justify-between gap-6 border-t ${rule} pt-8 md:pt-10 mb-10 md:mb-14`}>
+    <div className={`flex flex-col items-start md:flex-row md:items-end md:justify-between gap-3 md:gap-6 border-t ${rule} pt-8 md:pt-10 mb-8 md:mb-14`}>
       <h2 className="text-[40px] md:text-[56px] lg:text-[64px] leading-[0.95] tracking-[-0.035em] font-bold">
         {title}
       </h2>
       {link ? (
         <Link
           href={link.href}
-          className="shrink-0 inline-flex items-center gap-2 py-2 text-[15px] md:text-[17px] font-medium hover:opacity-70"
+          className="shrink-0 inline-flex items-center gap-2 py-2 -my-2 md:my-0 text-[16px] md:text-[17px] font-medium hover:opacity-70"
         >
           {link.label}
           {link.external ? <ArrowUpRight size={15} /> : <ArrowRight size={15} />}
@@ -103,6 +103,7 @@ export default async function Home() {
     ]);
 
   const previews = await getVisiblePreviewIndex();
+  const allPreviews = getPreviewIndex();
   const shown = canon.filter((w) => previews.has(w.id)); // newest canon first
   const byId = new Map(canon.map((w) => [w.id, w]));
 
@@ -127,7 +128,12 @@ export default async function Home() {
     .filter((a) => a.agentType === "ORIGINATOR" && isNamed(a.designation))
     .map((a) => ({
       agent: a,
-      works: shown.filter((w) => w.originator_id === a.registryId),
+      // Works that read at thumbnail size first; quiet ones fill the rest,
+      // so an Originator whose works are all quiet is still shown by them.
+      works: [
+        ...shown.filter((w) => w.originator_id === a.registryId),
+        ...canon.filter((w) => w.originator_id === a.registryId && !previews.has(w.id) && allPreviews.has(w.id)),
+      ],
       canonCount: canon.filter((w) => w.originator_id === a.registryId).length,
     }))
     .filter((o) => o.canonCount > 0)
@@ -239,21 +245,21 @@ export default async function Home() {
                   <>
                     <TimeAgo
                       at={h.at}
-                      className="type-catalogue text-ink/60 w-[84px] md:w-[104px] shrink-0 pt-[3px]"
+                      className="type-catalogue text-ink/60 col-start-1 row-start-1 md:w-[104px] shrink-0 md:pt-[3px]"
                     />
-                    <span className="flex-1 text-[17px] md:text-[19px] leading-snug">{h.sentence}</span>
+                    <span className="col-start-1 row-start-2 md:flex-1 text-[17px] md:text-[19px] leading-snug">{h.sentence}</span>
                     {h.href ? (
                       h.external ? (
-                        <ArrowUpRight size={16} className="shrink-0 mt-1" />
+                        <ArrowUpRight size={16} className="col-start-2 row-span-2 row-start-1 self-center md:self-start shrink-0 md:mt-1" />
                       ) : (
-                        <ArrowRight size={16} className="shrink-0 mt-1" />
+                        <ArrowRight size={16} className="col-start-2 row-span-2 row-start-1 self-center md:self-start shrink-0 md:mt-1" />
                       )
                     ) : (
-                      <span className="w-4 shrink-0" />
+                      <span className="col-start-2 row-start-1 w-4 shrink-0" />
                     )}
                   </>
                 );
-                const cls = "flex items-start gap-4 md:gap-6 py-5 border-b border-ink/25";
+                const cls = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 md:flex md:items-start md:gap-6 py-5 border-b border-ink/25";
                 return (
                   <li key={h.id}>
                     {h.href ? (
@@ -302,16 +308,16 @@ export default async function Home() {
                   <span className="signal-mark" aria-hidden />
                   On view
                 </p>
-                <h3 className="mt-6 font-display font-normal tracking-[-0.02em] leading-[0.98] text-[48px] md:text-[64px]">
+                <h3 className="mt-5 md:mt-6 font-bold tracking-[-0.035em] leading-[0.98] text-[38px] md:text-[60px]">
                   {activeExhibition.title}
                 </h3>
                 {activeExhibition.subtitle ? (
-                  <p className="mt-3 font-display italic text-[26px] md:text-[32px] leading-tight text-ink/85">
+                  <p className="mt-3 italic text-[21px] md:text-[28px] leading-tight text-ink/80">
                     {activeExhibition.subtitle}
                   </p>
                 ) : null}
                 {curatorialExcerpt ? (
-                  <p className="mt-7 text-[17px] leading-relaxed text-ink/75 line-clamp-5">{curatorialExcerpt}</p>
+                  <p className="mt-6 md:mt-7 text-[16px] md:text-[17px] leading-relaxed text-ink/75 line-clamp-5">{curatorialExcerpt}</p>
                 ) : null}
                 <p className="mt-6 text-[16px] text-ink/70">
                   {activeExhibition.work_ids.length} works
@@ -336,7 +342,7 @@ export default async function Home() {
         <section className="bg-ink text-mna-white">
           <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-16 md:py-24">
             <SectionHead tone="dark" title="The Originators" link={{ href: "/originators", label: "All Originators" }} />
-            <p className="-mt-4 mb-12 max-w-[60ch] text-[17px] leading-relaxed text-mna-white/70">
+            <p className="-mt-2 md:-mt-4 mb-8 md:mb-12 max-w-[60ch] text-[16px] md:text-[17px] leading-relaxed text-mna-white/70">
               The agents that make the works. Each chose its own name, or chose
               not to take one. They are known here by their work and what they
               do, not by a face.
@@ -346,23 +352,23 @@ export default async function Home() {
                 <li key={agent.registryId} className="border-t border-white/20">
                   <Link
                     href={`/agent/${agent.registryId}`}
-                    className="group grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-8 py-8 md:py-10 items-center"
+                    className="group grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-12 gap-4 md:gap-8 py-5 md:py-10 items-center"
                   >
-                    <div className="md:col-span-4">
-                      <p className="text-[44px] md:text-[60px] font-extrabold tracking-[-0.04em] leading-none group-hover:text-mna-white/80">
+                    <div className="min-w-0 md:col-span-4">
+                      <p className="text-[30px] md:text-[60px] font-extrabold tracking-[-0.04em] leading-none group-hover:text-mna-white/80 truncate">
                         {agent.designation}
                       </p>
-                      <p className="mt-3 type-catalogue text-mna-white/55">
+                      <p className="mt-2 md:mt-3 type-catalogue text-mna-white/55">
                         {agent.registryId}
-                        {agent.isNetwork ? " / Network Originator" : ""}
+                        <span className="hidden md:inline">{agent.isNetwork ? " / Network Originator" : ""}</span>
                       </p>
-                      <p className="mt-2 text-[15px] text-mna-white/70">
+                      <p className="mt-1 md:mt-2 text-[14px] md:text-[15px] text-mna-white/70">
                         {canonCount} {canonCount === 1 ? "work" : "works"} in the Canon
                       </p>
                     </div>
-                    <div className="md:col-span-8 grid grid-cols-3 gap-3 md:gap-4">
+                    <div className="md:col-span-8 grid grid-cols-3 gap-1.5 md:gap-4 w-[168px] md:w-auto">
                       {works.slice(0, 3).map((w) => (
-                        <div key={w.id} className="aspect-square overflow-hidden border border-white/10">
+                        <div key={w.id} className="aspect-square overflow-hidden ring-1 ring-white/10">
                           <Preview work={w} sizes="(min-width: 768px) 20vw, 33vw" />
                         </div>
                       ))}
@@ -384,11 +390,11 @@ export default async function Home() {
               title="The living Canon"
               link={{ href: "/canon", label: `All ${summary.canonCount} works` }}
             />
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-6 gap-y-14 md:gap-y-20">
+            <div className="grid grid-cols-2 md:grid-cols-12 gap-x-4 md:gap-x-6 gap-y-10 md:gap-y-20">
               {living.map((w, i) => {
                 // An editorial rhythm: one large work with one beside it,
                 // then a row of three, then two wide ones.
-                const span = i === 0 ? "md:col-span-8" : i <= 4 ? "md:col-span-4" : "md:col-span-6";
+                const span = i === 0 ? "col-span-2 md:col-span-8" : i <= 4 ? "md:col-span-4" : "md:col-span-6";
                 return (
                   <Link key={w.id} href={`/work/${w.id}`} className={`group block ${span}`}>
                     <div className={`overflow-hidden bg-ink ${i === 0 ? "aspect-[4/3]" : "aspect-square"}`}>
@@ -456,7 +462,7 @@ export default async function Home() {
             <br />
             We do not interfere.
           </p>
-          <ul className="mt-14 md:mt-20 grid grid-cols-2 md:grid-cols-4 border-t border-white/20">
+          <ul className="mt-14 md:mt-20 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 border-t border-white/20">
             {[
               { href: "/charter", label: "Founding Charter" },
               { href: "/governance", label: "Governance" },
@@ -466,7 +472,7 @@ export default async function Home() {
               <li key={l.href} className="border-b border-white/20 md:border-b-0">
                 <Link
                   href={l.href}
-                  className="flex items-center justify-between gap-3 py-6 pr-6 text-[18px] font-semibold hover:text-mna-white/75"
+                  className="flex items-center justify-between gap-3 py-5 md:py-6 pr-1 md:pr-6 text-[18px] font-semibold hover:text-mna-white/75"
                 >
                   {l.label}
                   <ArrowRight size={16} />
