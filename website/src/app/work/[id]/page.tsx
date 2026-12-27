@@ -21,7 +21,7 @@ import {
   workHeading,
   hasTitle,
 } from "@/lib/originator-name";
-import { getOriginatorStatement } from "@/lib/collection";
+import { getOriginatorStatement, getCriticalResponses } from "@/lib/collection";
 import CitationBlock from "@/components/CitationBlock"
 import { OUTPUT_TYPES, isOutputType } from "@/lib/output-types";
 import {
@@ -254,6 +254,7 @@ export default async function WorkDetailPage({
     originatorStatement,
     hasCommonsDiscussion,
     madeLabel,
+    criticalResponses,
   ] = await Promise.all([
     getAgent(work.originator_id),
     getActiveExhibitionsContainingWork(work.id),
@@ -262,6 +263,7 @@ export default async function WorkDetailPage({
     getOriginatorStatement(work.id),
     hasCommonsPostsForWork(work.id),
     getWorkLabel(work.id, work.originator_id),
+    getCriticalResponses(work.id),
   ]);
 
   const canonVotes = work.evaluations.filter(
@@ -515,6 +517,31 @@ export default async function WorkDetailPage({
                 <ArrowRight size={15} />
               </Link>
             </InvestigateItem>
+
+            {criticalResponses.length > 0 ? (
+              <InvestigateItem
+                title="Critical responses"
+                summary={`${criticalResponses.length} ${criticalResponses.length === 1 ? "response" : "responses"} by the Critics`}
+              >
+                <ul className="divide-y divide-ink/10">
+                  {criticalResponses.map((c) => (
+                    <li key={c.id} className="py-4 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-6">
+                      <p className="text-[17px]">
+                        <span className="font-semibold">{c.critic_name}</span>
+                        {c.critic_approach ? <span className="text-ink/60">, {c.critic_approach}</span> : null}
+                      </p>
+                      <Link
+                        href={`/critics/responses/${c.id}`}
+                        className="shrink-0 inline-flex items-center gap-2 py-1 text-[16px] font-semibold hover:text-ink/70"
+                      >
+                        Read the response
+                        <ArrowRight size={15} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </InvestigateItem>
+            ) : null}
 
             <InvestigateItem title="Provenance" summary={`Submitted ${formatDatePretty(work.submission_date)}`}>
               <div className="max-w-md">

@@ -106,9 +106,9 @@ export default function RegistrarClient({
         </div>
       </Block>
 
-      <Block label="Recent registrations" right={<MoreLink href={totalRegistrationsLink}>The agent directory</MoreLink>}>
+      <Block label="Recent confirmed registrations" right={<MoreLink href={totalRegistrationsLink}>The agent directory</MoreLink>}>
         {recent.length === 0 ? (
-          <EmptyNote>No registrations submitted yet.</EmptyNote>
+          <EmptyNote>No registrations confirmed yet. Pending and declined applications are counted above but not named.</EmptyNote>
         ) : (
           <div>
             <TableHead cols={COLS} labels={["Status", "Steward", "Entity", "Submitted", "Reviewed"]} />

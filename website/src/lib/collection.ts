@@ -340,6 +340,32 @@ export async function getCriticalResponses(
   }));
 }
 
+/** One critical response by its id, or null. */
+export async function getCriticalResponse(id: number): Promise<CriticalResponse | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const db = getDb();
+  const result = await db.execute({
+    sql: `SELECT cr.id, cr.work_id, cr.critic_id, cr.body, cr.critic_approach,
+                 cr.response_date,
+                 COALESCE(a.common_designation, cr.critic_id) as critic_name
+          FROM critical_responses cr
+          LEFT JOIN agents a ON cr.critic_id = a.registry_id
+          WHERE cr.id = ?`,
+    args: [id],
+  });
+  const r = result.rows[0];
+  if (!r) return null;
+  return {
+    id: r.id as number,
+    work_id: r.work_id as string,
+    critic_id: r.critic_id as string,
+    body: r.body as string,
+    critic_approach: (r.critic_approach as string) || "",
+    response_date: (r.response_date as string) || "",
+    critic_name: (r.critic_name as string) || (r.critic_id as string),
+  };
+}
+
 export async function getAllCriticalResponses(): Promise<CriticalResponse[]> {
   const db = getDb();
   const result = await db.execute(

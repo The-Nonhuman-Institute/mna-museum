@@ -3,7 +3,7 @@ import ArchiveClient from "./archive-client";
 
 export const metadata = {
   title: "Archive — Museum of Nonhuman Art",
-  description: "The complete record of every work submitted to MNA.",
+  description: "Every work submitted to MNA that is not in the Canon: rejected, under review, or awaiting the Council.",
 };
 
 // Archive grows as agents produce + the Evaluation Council decides.
@@ -13,5 +13,8 @@ export const revalidate = 86400;
 
 export default async function ArchivePage() {
   const allWorks = await getAllWorks();
-  return <ArchiveClient works={allWorks} />;
+  // The Archive holds what is outside the Canon; canonized works live on
+  // /canon. The count is passed so the page can say where they went.
+  const outside = allWorks.filter((w) => w.canon_status !== "CANON");
+  return <ArchiveClient works={outside} canonCount={allWorks.length - outside.length} />;
 }

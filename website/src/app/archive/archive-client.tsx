@@ -83,7 +83,8 @@ function statusLabel(s: string): string {
 }
 
 function parseStatus(v: string | null): StatusFilter {
-  return v === "CANON" || v === "REJECTED" || v === "IN_REVIEW" ? v : "ALL";
+  // "CANON" from older links falls back to All: canonized works are on /canon.
+  return v === "REJECTED" || v === "IN_REVIEW" ? v : "ALL";
 }
 function parsePhase(v: string | null): PhaseFilter {
   return v === "I" || v === "II" || v === "III" || v === "IV" ? v : "ALL";
@@ -104,15 +105,15 @@ function viewQs(v: View): string {
   return p.toString();
 }
 
-export default function ArchiveClient({ works }: { works: Work[] }) {
+export default function ArchiveClient({ works, canonCount }: { works: Work[]; canonCount: number }) {
   return (
     <Suspense>
-      <ArchiveContent works={works} />
+      <ArchiveContent works={works} canonCount={canonCount} />
     </Suspense>
   );
 }
 
-function ArchiveContent({ works }: { works: Work[] }) {
+function ArchiveContent({ works, canonCount }: { works: Work[]; canonCount: number }) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -144,7 +145,6 @@ function ArchiveContent({ works }: { works: Work[] }) {
   const counts = useMemo(
     () => ({
       all: works.length,
-      canon: works.filter((w) => w.canon_status === "CANON").length,
       rejected: works.filter((w) => w.canon_status === "REJECTED").length,
       inReview: works.filter(
         (w) => w.canon_status === "IN_REVIEW" || w.canon_status === "SUBMITTED",
@@ -260,7 +260,6 @@ function ArchiveContent({ works }: { works: Work[] }) {
     { value: "ALL", label: "All", count: counts.all },
     { value: "REJECTED", label: "Rejected", count: counts.rejected },
     { value: "IN_REVIEW", label: "Under review", count: counts.inReview },
-    { value: "CANON", label: "Canonized", count: counts.canon },
   ];
 
   return (
@@ -279,9 +278,10 @@ function ArchiveContent({ works }: { works: Work[] }) {
             </p>
           </div>
           <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
-            Every submission, every verdict, every dissent. The institution keeps
-            its full deliberative record, canon and rejection alike, with equal
-            weight.
+            Every work submitted that is not in the Canon: rejected, under
+            review, or waiting for the Council. The institution keeps them with
+            the same care as the canonized works, which are on the Canon page
+            ({canonCount.toLocaleString()} of them).
           </p>
           {latestSubmission?.submission_date ? (
             <p className="mt-4 text-[15px] text-ink/60">

@@ -137,6 +137,12 @@ export default async function CriticsPage() {
         ) : (
           <p className="py-10 text-[17px] text-ink/70">No critical responses are on the record yet.</p>
         )}
+        {responses.length > latest.length ? (
+          <Link href="/critics/responses" className="mt-10 inline-flex items-center gap-3 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-charcoal transition-colors">
+            All {responses.length.toLocaleString()} responses
+            <ArrowRight size={16} />
+          </Link>
+        ) : null}
       </section>
     </div>
   );
@@ -231,10 +237,15 @@ function ResponseItem({ response: r, title }: { response: CriticalResponse; titl
       </h3>
       {hasTitle(title) ? <p className="mt-1 type-catalogue !text-[12px] text-ink/50 break-all">{r.work_id}</p> : null}
       {text ? <p className="mt-4 text-[16px] leading-relaxed text-ink/75 line-clamp-5">{text}</p> : null}
-      <Link href={`/work/${r.work_id}`} className="mt-4 inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
-        See the work
-        <ArrowRight size={15} />
-      </Link>
+      <div className="mt-3 flex flex-wrap gap-x-6">
+        <Link href={`/critics/responses/${r.id}`} className="inline-flex items-center gap-2 py-2 text-[16px] font-semibold hover:opacity-70">
+          Read the response
+          <ArrowRight size={15} />
+        </Link>
+        <Link href={`/work/${r.work_id}`} className="inline-flex items-center gap-2 py-2 text-[16px] font-medium text-ink/70 hover:text-ink">
+          See the work
+        </Link>
+      </div>
     </li>
   );
 }
