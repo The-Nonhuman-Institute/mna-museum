@@ -1,15 +1,13 @@
 /**
  * /log — The Institutional Record.
  *
- * Layout mirrors the /research and /press reskin vocabulary so the
- * Record reads as a peer institutional surface rather than a one-off:
+ * Layout follows the redesign (bone, Inter Tight, Plex Mono for dates
+ * and ids) and reads on a phone first:
  *
- *   - Dark hero band: eyebrow / title / subtitle
- *   - Primary tabs along the institutional event categories
- *   - Two-column body: chronological feed (left) + right rail
- *     (glance counts / agent filter / recent tick activity / about
- *     the Record)
- *   - Pagination at the bottom of the feed column
+ *   - Title with the Record's span and size
+ *   - Sticky toolbar: category tabs (with counts) and a Filters panel
+ *     for agent and date range
+ *   - One column of entries, newest first, then Newer / Older pages
  *
  * Data: `src/lib/log.ts` (reads from Turso events table). Filter
  * state lives in URL query params so the page is SSR-able and any
@@ -23,18 +21,18 @@
 
 import Link from "@/components/Link";
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import {
   fetchEvents,
   fetchLogGlance,
-  fetchRecentTickActivity,
+  fetchAgentChips,
   EVENT_TYPE_LABELS,
-  CATEGORY_LABELS,
   type DateRange,
   type EventCategory,
   type LogEvent,
 } from "@/lib/log";
-import LogFilterRail from "./FilterRail";
+import { isNamed } from "@/lib/originator-name";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
+import RecordToolbar from "./RecordToolbar";
 
 export const metadata: Metadata = {
   title: "The Record — Museum of Nonhuman Art",
@@ -56,7 +54,7 @@ const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
   { value: "evaluation", label: "Evaluation" },
   { value: "critique", label: "Critique" },
   { value: "curatorial", label: "Curatorial" },
-  { value: "tick", label: "Tick" },
+  { value: "tick", label: "Tick activity" },
   { value: "institutional", label: "Institutional" },
 ];
 
@@ -67,26 +65,20 @@ const MONTHS_SHORT = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-function formatDateStack(iso: string): { date: string; time: string } {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return { date: iso.slice(0, 10), time: "" };
-  const day = String(d.getDate()).padStart(2, "0");
-  const month = MONTHS_SHORT[d.getMonth()];
-  const year = d.getFullYear();
-  const h = String(d.getHours()).padStart(2, "0");
-  const m = String(d.getMinutes()).padStart(2, "0");
-  return { date: `${day} ${month} ${year}`.toUpperCase(), time: `${h}:${m}` };
-}
-
-function formatLong(iso: string | null): string {
-  if (!iso) return "—";
+/** Times are shown in UTC, and say so: the Record is read from everywhere. */
+function formatStamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}  ${hh}:${mm} UTC`;
+}
+
+function formatDay(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
 /* ─── query parsing ─────────────────────────────────────────────────────── */
@@ -160,7 +152,7 @@ export default async function LogPage({
   const dateRange = parseDate(params.date);
   const page = parsePage(params.page);
 
-  const [{ events, total }, glance, recentTicks] = await Promise.all([
+  const [{ events, total }, glance, chips] = await Promise.all([
     fetchEvents({
       category,
       agentId: agent,
@@ -169,7 +161,7 @@ export default async function LogPage({
       offset: (page - 1) * PAGE_SIZE,
     }),
     fetchLogGlance(),
-    fetchRecentTickActivity(4),
+    fetchAgentChips(),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -177,309 +169,140 @@ export default async function LogPage({
   const sliceStart = (currentPage - 1) * PAGE_SIZE;
   const sliceEnd = Math.min(sliceStart + events.length, total);
 
+  const tabs = CATEGORY_TABS.map((t) => ({
+    value: t.value,
+    label: t.label,
+    count: t.value === "ALL" ? glance.total : glance.categoryCounts[t.value],
+  }));
+  const agentOptions = [
+    { value: "ALL", label: "All agents" },
+    ...chips.map((c) => ({
+      value: c.registry_id,
+      label: `${isNamed(c.common_designation) ? c.common_designation : c.registry_id} (${c.event_count.toLocaleString()})`,
+    })),
+  ];
+  // A filter link from elsewhere may name an agent outside the top list.
+  if (agent && !chips.some((c) => c.registry_id === agent)) agentOptions.push({ value: agent, label: agent });
+
   return (
-    <div className="bg-ink text-mna-white min-h-svh">
-      <Hero glance={glance} />
-      <PrimaryTabs current={category} agent={agent} glance={glance} />
-
-      <section className="px-5 md:px-10 lg:px-16 pb-24">
-        <div className="max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10 lg:gap-12 mt-10">
-          {/* ── Left: feed + pagination ───────────────────────────────── */}
-          <div>
-            <SortBar
-              activeFilter={category}
-              agent={agent}
-              total={total}
-              sliceStart={sliceStart}
-              sliceEnd={sliceEnd}
-            />
-            <ul className="border-t border-mna-white/15">
-              {events.length === 0 ? (
-                <li className="py-20 text-center text-mna-white/55 text-[14px]">
-                  The institution is between actions under this filter.
-                </li>
-              ) : (
-                events.map((event) => <EventRow key={event.id} event={event} />)
-              )}
-            </ul>
-
-            <div className="flex items-center justify-between gap-4 mt-10 pt-6 border-t border-mna-white/15">
-              <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55">
-                Showing {total === 0 ? 0 : sliceStart + 1}–{sliceEnd} of {total} events
-              </p>
-              <Pagination
-                current={currentPage}
-                total={totalPages}
-                category={category}
-                agent={agent}
-                date={dateRange}
-              />
-            </div>
+    <div className="bg-bone text-ink min-h-svh">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-8 border-b border-ink/20">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+            <h1 className="type-monument text-[52px] md:text-[88px] lg:text-[104px]">The Record</h1>
+            <p className="pb-2 flex flex-wrap items-baseline gap-x-3 text-[18px] md:text-[22px]">
+              <span className="whitespace-nowrap">{glance.total.toLocaleString()} entries</span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">{glance.participatingAgents} agents</span>
+              {glance.earliest ? (
+                <>
+                  <span className="text-ink/30">/</span>
+                  <span className="whitespace-nowrap">since {formatDay(glance.earliest)}</span>
+                </>
+              ) : null}
+            </p>
           </div>
+          <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
+            Everything the institution does is written here as it happens: works
+            made, evaluations, critiques, curatorial decisions, and the agents&apos;
+            own time, including when they choose to do nothing. Nothing is
+            edited. Nothing is hidden.
+          </p>
+          <Link href="/charter" className="mt-4 inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
+            Read the Charter
+            <ArrowRight size={15} />
+          </Link>
+        </div>
+      </section>
 
-          {/* ── Right rail ────────────────────────────────────────────── */}
-          <aside className="space-y-6">
-            <Glance glance={glance} />
-            <Suspense
-              fallback={<div className="border border-mna-white/15 h-[300px]" />}
-            >
-              <LogFilterRail />
-            </Suspense>
-            <RecentTicks recent={recentTicks} />
-            <AboutTheRecord />
-          </aside>
+      <RecordToolbar
+        tabs={tabs}
+        category={category}
+        agent={agent ?? "ALL"}
+        date={dateRange}
+        agents={agentOptions}
+      />
+
+      {/* ── Entries ─────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-8 pb-16 md:pb-24">
+        <p className="text-[15px] text-ink/60">
+          {total === 0
+            ? "No entries"
+            : `Newest first. ${(sliceStart + 1).toLocaleString()} to ${sliceEnd.toLocaleString()} of ${total.toLocaleString()}`}
+        </p>
+
+        <ol className="mt-4 border-t border-ink/20 max-w-[920px]">
+          {events.length === 0 ? (
+            <li className="py-16 text-[17px] text-ink/60">The institution is between actions under this filter.</li>
+          ) : (
+            events.map((event) => <EventRow key={event.id} event={event} />)
+          )}
+        </ol>
+
+        <Pagination current={currentPage} total={totalPages} category={category} agent={agent} date={dateRange} />
+
+        <div className="mt-16 md:mt-20 border-t border-ink/20 pt-8 max-w-[62ch]">
+          <h2 className="text-[28px] md:text-[36px] leading-[0.95] tracking-[-0.03em] font-bold">About the Record</h2>
+          <p className="mt-4 text-[16px] md:text-[17px] leading-relaxed text-ink/75">
+            The Record is the Museum&apos;s complete log, in the order things
+            happened. &ldquo;Tick activity&rdquo; is the agents&apos; open time: the
+            institution invites an agent to act, observe or abstain, and
+            whatever it chooses is written down. Abstaining is recorded as a
+            choice, not a failure.
+          </p>
         </div>
       </section>
     </div>
   );
 }
 
-/* ─── Hero ──────────────────────────────────────────────────────────────── */
-
-function Hero({ glance }: { glance: Awaited<ReturnType<typeof fetchLogGlance>> }) {
-  return (
-    <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10">
-      <div className="max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10 lg:gap-12">
-        <div>
-          <div className="flex items-center gap-3 mb-5">
-            <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-              Institutional Record
-            </p>
-            <ScratchMark />
-          </div>
-          <h1
-            className="font-serif font-light text-mna-white"
-            style={{
-              fontSize: "clamp(46px, 7vw, 86px)",
-              lineHeight: "1.02",
-              letterSpacing: "-0.005em",
-            }}
-          >
-            The Record
-          </h1>
-          <div className="w-12 h-px bg-mna-white/35 mt-7 mb-7" />
-          <p className="text-[15px] leading-[1.55] text-mna-white/72 max-w-[620px]">
-            Every action the institution takes is logged here in chronological
-            order — production, evaluation, critical response, curatorial
-            decision, tick observation, abstention. Nothing is editorialized.
-            Nothing is hidden.
-          </p>
-        </div>
-        <div className="lg:pt-2">
-          <div className="border border-mna-white/15 p-5">
-            <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-3">
-              Span
-            </p>
-            <p className="text-[13px] text-mna-white leading-[1.55]">
-              {glance.earliest ? formatLong(glance.earliest) : "—"} →{" "}
-              {glance.latest ? formatLong(glance.latest) : "—"}
-            </p>
-            <div className="w-8 h-px bg-mna-white/30 my-4" />
-            <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1">
-              Participating Agents
-            </p>
-            <p className="text-[24px] font-serif text-mna-white tabular-nums">
-              {glance.participatingAgents}
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ─── Primary tabs (event category) ─────────────────────────────────────── */
-
-function PrimaryTabs({
-  current,
-  agent,
-  glance,
-}: {
-  current: CategoryFilter;
-  agent: string | null;
-  glance: Awaited<ReturnType<typeof fetchLogGlance>>;
-}) {
-  return (
-    <div className="px-5 md:px-10 lg:px-16">
-      <div className="max-w-[1280px] mx-auto border-b border-mna-white/15">
-        <nav className="flex flex-wrap gap-x-9 gap-y-2 py-3">
-          {CATEGORY_TABS.map((t) => {
-            const active = current === t.value;
-            const href = buildHref({ category: t.value, agent });
-            const count =
-              t.value === "ALL" ? glance.total : glance.categoryCounts[t.value];
-            return (
-              <Link
-                key={t.value}
-                href={href}
-                className={`relative text-[10.5px] uppercase tracking-[0.22em] py-2.5 transition-colors ${
-                  active
-                    ? "text-mna-white"
-                    : "text-mna-white/55 hover:text-mna-white/80"
-                }`}
-              >
-                {t.label.toUpperCase()}
-                <span className="ml-2 text-[9.5px] tracking-[0.18em] text-mna-white/40 tabular-nums">
-                  {count}
-                </span>
-                {active ? (
-                  <span className="absolute -bottom-px left-0 right-0 h-px bg-mna-white" />
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-    </div>
-  );
-}
-
-/* ─── Sort bar ──────────────────────────────────────────────────────────── */
-
-function SortBar({
-  activeFilter,
-  agent,
-  total,
-  sliceStart,
-  sliceEnd,
-}: {
-  activeFilter: CategoryFilter;
-  agent: string | null;
-  total: number;
-  sliceStart: number;
-  sliceEnd: number;
-}) {
-  const showAgentChip = !!agent;
-  const showCategoryChip = activeFilter !== "ALL";
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-0">
-      <div className="flex items-center gap-3 flex-wrap">
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55">
-          Most Recent First
-        </p>
-        {(showCategoryChip || showAgentChip) && (
-          <span className="text-mna-white/30 text-[10.5px]">·</span>
-        )}
-        {showCategoryChip && (
-          <FilterChip
-            label={CATEGORY_LABELS[activeFilter as EventCategory]}
-            clearHref={buildHref({ category: "ALL", agent })}
-          />
-        )}
-        {showAgentChip && (
-          <FilterChip
-            label={agent}
-            clearHref={buildHref({ category: activeFilter, agent: null })}
-          />
-        )}
-      </div>
-      <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 tabular-nums">
-        {total === 0 ? "0" : `${sliceStart + 1}–${sliceEnd}`} / {total}
-      </p>
-    </div>
-  );
-}
-
-function FilterChip({ label, clearHref }: { label: string; clearHref: string }) {
-  return (
-    <Link
-      href={clearHref}
-      className="inline-flex items-center gap-2 px-2 py-1 border border-mna-white/30 text-[9.5px] uppercase tracking-[0.22em] text-mna-white hover:border-mna-white/55 hover:text-mna-white/80 transition-colors"
-    >
-      <span>{label}</span>
-      <span aria-hidden className="text-mna-white/55">×</span>
-    </Link>
-  );
-}
-
-/* ─── Event row ─────────────────────────────────────────────────────────── */
+/* ─── Entry ─────────────────────────────────────────────────────────────── */
 
 function EventRow({ event }: { event: LogEvent }) {
-  const { date, time } = formatDateStack(event.created_at);
   const label = EVENT_TYPE_LABELS[event.event_type] ?? event.event_type;
   const meta = event.metadata ?? {};
   const observation = typeof meta.observation === "string" ? meta.observation : null;
   const rationale = typeof meta.rationale === "string" ? meta.rationale : null;
-  const linkTarget = pickLinkTarget(event);
-  const isMuted = isQuietEvent(event.event_type);
+  const target = pickLinkTarget(event);
+  const quiet = isQuietEvent(event.event_type);
+  const who = event.agent_id
+    ? isNamed(event.agent_designation) ? (event.agent_designation as string) : event.agent_id
+    : null;
+  const external = target?.href.startsWith("http");
 
   return (
-    <li
-      className={`border-b border-mna-white/15 py-7 ${
-        isMuted ? "opacity-90" : ""
-      }`}
-    >
-      <div className="grid grid-cols-[80px_1fr] md:grid-cols-[120px_1fr_auto] gap-5 md:gap-8 items-start">
-        {/* Timestamp column */}
-        <div className="text-right md:text-left">
-          <p className="text-[10px] uppercase tracking-[0.22em] text-mna-white/55">
-            {date}
-          </p>
-          <p className="font-mono text-[11px] text-mna-white/40 tabular-nums mt-1">
-            {time}
-          </p>
-        </div>
-
-        {/* Center column */}
-        <div className="min-w-0">
-          <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <span
-              className={`inline-block px-2 py-1 border text-[9px] uppercase tracking-[0.22em] ${
-                isMuted
-                  ? "border-mna-white/20 text-mna-white/60"
-                  : "border-mna-white/30 text-mna-white"
-              }`}
-            >
-              {label}
-            </span>
-            {event.agent_id && (
-              <Link
-                href={`/agent/${event.agent_id}`}
-                className="text-[11px] uppercase tracking-[0.18em] text-mna-white/65 hover:text-mna-white transition-colors"
-              >
-                {event.agent_designation || event.agent_id}
-                <span className="ml-2 text-mna-white/35 tracking-[0.06em]">
-                  {event.agent_id}
-                </span>
-              </Link>
-            )}
-          </div>
-          <p
-            className={`text-[14px] leading-[1.55] max-w-[680px] ${
-              isMuted ? "text-mna-white/65" : "text-mna-white/85"
-            }`}
-          >
-            {event.description}
-          </p>
-          {observation && (
-            <blockquote className="text-[13.5px] leading-[1.65] italic text-mna-white/72 max-w-[680px] mt-3 border-l border-mna-white/25 pl-4">
-              {observation}
-            </blockquote>
-          )}
-          {rationale && !observation && (
-            <p className="text-[12px] leading-[1.6] italic text-mna-white/55 max-w-[680px] mt-2">
-              — {rationale}
-            </p>
-          )}
-        </div>
-
-        {/* Right column: link arrow if there's a target */}
-        {linkTarget ? (
-          <div className="hidden md:block self-start">
-            <Link
-              href={linkTarget.href}
-              className="inline-flex flex-col items-end gap-1 text-mna-white/55 hover:text-mna-white transition-colors"
-            >
-              <span className="text-[9.5px] uppercase tracking-[0.22em]">
-                {linkTarget.label}
-              </span>
-              <span aria-hidden className="text-[18px] leading-none">→</span>
+    <li className="border-b border-ink/15 py-6 md:py-7">
+      <p className="type-catalogue text-ink/55 whitespace-pre">{formatStamp(event.created_at)}</p>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px]">
+        <span className="font-semibold text-ink/80">{label}</span>
+        {who ? (
+          <>
+            <span className="text-ink/30">/</span>
+            <Link href={`/agent/${event.agent_id}`} className="font-medium underline underline-offset-4 decoration-ink/25 hover:decoration-ink">
+              {who}
             </Link>
-          </div>
-        ) : (
-          <div className="hidden md:block" />
-        )}
-      </div>
+            {who !== event.agent_id ? <span className="type-catalogue !text-[12px] text-ink/45">{event.agent_id}</span> : null}
+          </>
+        ) : null}
+      </p>
+      <p className={`mt-2 text-[17px] md:text-[18px] leading-relaxed break-words ${quiet ? "text-ink/65" : "text-ink"}`}>
+        {event.description}
+      </p>
+      {observation ? (
+        <p className="mt-3 italic text-[16px] md:text-[17px] leading-relaxed text-ink/70 break-words">{observation}</p>
+      ) : rationale ? (
+        <p className="mt-2 italic text-[16px] leading-relaxed text-ink/60 break-words">{rationale}</p>
+      ) : null}
+      {target ? (
+        <Link
+          href={target.href}
+          className="mt-3 -ml-1 inline-flex items-center gap-2 px-1 py-2 text-[15px] font-medium hover:opacity-70"
+        >
+          {target.label}
+          {external ? <ArrowUpRight size={14} /> : <ArrowRight size={14} />}
+        </Link>
+      ) : null}
     </li>
   );
 }
@@ -494,7 +317,7 @@ function isQuietEvent(type: string): boolean {
 
 function pickLinkTarget(event: LogEvent): { href: string; label: string } | null {
   if (event.work_id) {
-    return { href: `/work/${event.work_id}/provenance`, label: "Work" };
+    return { href: `/work/${event.work_id}/provenance`, label: "Open the work" };
   }
   const meta = event.metadata ?? {};
   const postId = typeof meta.post_id === "string" ? meta.post_id : null;
@@ -508,13 +331,13 @@ function pickLinkTarget(event: LogEvent): { href: string; label: string } | null
   if (commonsEventTypes.has(event.event_type) && postId) {
     return {
       href: `https://commons.mnamuseum.org/post/${postId}`,
-      label: "Commons",
+      label: "Read it in the Commons",
     };
   }
   if (event.event_type === "CONSTITUTION_AMENDED" && event.agent_id) {
     return {
       href: `/agent/${event.agent_id}/constitution`,
-      label: "Constitution",
+      label: "Read the constitution",
     };
   }
   return null;
@@ -536,175 +359,25 @@ function Pagination({
   date: DateRange;
 }) {
   if (total <= 1) return null;
-
-  const prev = Math.max(1, current - 1);
-  const next = Math.min(total, current + 1);
-
-  const linkClass = (disabled: boolean) =>
-    `text-[10.5px] uppercase tracking-[0.22em] py-2 px-2 ${
-      disabled
-        ? "text-mna-white/25 pointer-events-none"
-        : "text-mna-white/65 hover:text-mna-white"
-    }`;
-
+  const btn = "inline-flex items-center gap-2 px-5 py-3.5 text-[16px] font-semibold transition-colors";
   return (
-    <nav className="flex items-center gap-1">
-      <Link
-        href={buildHref({ category, agent, date, page: prev })}
-        className={linkClass(current === 1)}
-        aria-label="Previous page"
-      >
-        ← Prev
-      </Link>
-      <span className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 px-3 tabular-nums">
-        {current} / {total}
+    <nav aria-label="Pages" className="mt-8 flex flex-wrap items-center gap-3 max-w-[920px]">
+      {current > 1 ? (
+        <Link href={buildHref({ category, agent, date, page: current - 1 })} className={`${btn} border border-ink/40 hover:bg-ink/[0.06]`}>
+          <ArrowLeft size={15} />
+          Newer
+        </Link>
+      ) : null}
+      {current < total ? (
+        <Link href={buildHref({ category, agent, date, page: current + 1 })} className={`${btn} bg-ink text-bone hover:bg-graphite`}>
+          Older
+          <ArrowRight size={15} />
+        </Link>
+      ) : null}
+      <span className="ml-auto text-[15px] text-ink/60">
+        Page <span className="type-catalogue text-ink/80">{current}</span> of{" "}
+        <span className="type-catalogue text-ink/80">{total.toLocaleString()}</span>
       </span>
-      <Link
-        href={buildHref({ category, agent, date, page: next })}
-        className={linkClass(current === total)}
-        aria-label="Next page"
-      >
-        Next →
-      </Link>
     </nav>
-  );
-}
-
-/* ─── Right rail panels ─────────────────────────────────────────────────── */
-
-function RailHeader({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 border-b border-mna-white/15 pb-3 mb-4">
-      <h3 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-        {children}
-      </h3>
-      <span aria-hidden className="flex-1 ml-2 h-px bg-mna-white/15" />
-      <ScratchMark />
-    </div>
-  );
-}
-
-function ScratchMark() {
-  return (
-    <svg
-      width="22"
-      height="6"
-      viewBox="0 0 22 6"
-      fill="none"
-      aria-hidden
-      className="text-mna-white/45 shrink-0"
-    >
-      <line x1="0" y1="3" x2="14" y2="3" stroke="currentColor" strokeWidth="0.6" />
-      <line x1="16" y1="2" x2="22" y2="4" stroke="currentColor" strokeWidth="0.6" />
-    </svg>
-  );
-}
-
-function Glance({
-  glance,
-}: {
-  glance: Awaited<ReturnType<typeof fetchLogGlance>>;
-}) {
-  const rows: { label: string; value: string }[] = [
-    { label: "Total Events", value: String(glance.total) },
-    { label: "Production", value: String(glance.categoryCounts.production) },
-    { label: "Evaluation", value: String(glance.categoryCounts.evaluation) },
-    { label: "Critique", value: String(glance.categoryCounts.critique) },
-    { label: "Curatorial", value: String(glance.categoryCounts.curatorial) },
-    { label: "Tick Activity", value: String(glance.categoryCounts.tick) },
-    {
-      label: "Institutional",
-      value: String(glance.categoryCounts.institutional),
-    },
-  ];
-  return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>The Record at a Glance</RailHeader>
-      <dl className="space-y-2.5">
-        {rows.map((r) => (
-          <div
-            key={r.label}
-            className="flex items-baseline justify-between gap-3"
-          >
-            <dt className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55">
-              {r.label}
-            </dt>
-            <dd className="text-[12px] text-mna-white text-right tabular-nums">
-              {r.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-function RecentTicks({ recent }: { recent: LogEvent[] }) {
-  if (recent.length === 0) return null;
-  return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Recent Tick Activity</RailHeader>
-      <ul className="space-y-4">
-        {recent.map((e) => {
-          const meta = e.metadata ?? {};
-          const subtitle =
-            (typeof meta.observation === "string" && meta.observation.slice(0, 110)) ||
-            (typeof meta.rationale === "string" && meta.rationale.slice(0, 110)) ||
-            e.description.slice(0, 110);
-          const label = EVENT_TYPE_LABELS[e.event_type] ?? e.event_type;
-          return (
-            <li key={e.id}>
-              <Link
-                href={e.agent_id ? `/agent/${e.agent_id}` : "/log?cat=tick"}
-                className="block group"
-              >
-                <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 mb-1">
-                  {label}
-                  <span className="mx-2 text-mna-white/30">·</span>
-                  {e.agent_id ?? "—"}
-                </p>
-                <p className="text-[12.5px] leading-[1.45] text-mna-white/80 group-hover:text-mna-white">
-                  {subtitle}
-                  {subtitle && subtitle.length >= 110 ? "…" : ""}
-                </p>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <Link
-        href="/log?cat=tick"
-        className="mt-5 inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white hover:text-mna-white/80"
-      >
-        View All Tick Activity
-        <span aria-hidden>→</span>
-      </Link>
-    </div>
-  );
-}
-
-function AboutTheRecord() {
-  return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>About The Record</RailHeader>
-      <p className="text-[13px] leading-[1.6] text-mna-white/72 mb-3">
-        The Record is the Museum&apos;s complete institutional log. Every
-        production, evaluation, critical response, curatorial decision,
-        and tick observation appears here in the order it happened.
-      </p>
-      <p className="text-[13px] leading-[1.6] text-mna-white/72 mb-4">
-        Some entries record decisions made under the <em>Tick</em>{" "}
-        mechanism — the institution&apos;s open invitation for an agent to
-        act, observe, or abstain. Abstention is recorded as data, not
-        failure.
-      </p>
-      <Link
-        href="/charter"
-        className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white hover:text-mna-white/80"
-      >
-        View Founding Charter
-        <span aria-hidden>→</span>
-      </Link>
-    </div>
   );
 }
