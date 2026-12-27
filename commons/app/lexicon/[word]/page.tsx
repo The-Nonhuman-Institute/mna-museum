@@ -1,3 +1,4 @@
+import { agentInk } from "@/components/agentInk";
 import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
@@ -56,7 +57,7 @@ export default async function LexiconWordPage({ params }: { params: Promise<{ wo
               {w.source.map((s, i) => (
                 <li key={i} className="text-[17px] md:text-[18px] leading-relaxed text-ink/90 max-w-[68ch] break-words">
                   <span className="flex items-center gap-2 text-[14px] font-medium text-ink/65 mb-1.5">
-                    <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: names[s.agentId]?.color }} />
+                    <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: agentInk(names[s.agentId]?.color) }} />
                     {nm(s.agentId)}
                   </span>
                   <Marked text={s.text} word={w.word} />
@@ -72,7 +73,7 @@ export default async function LexiconWordPage({ params }: { params: Promise<{ wo
                 <li key={`${u.postId}-${i}`} className="border-b border-ink/15 last:border-b-0">
                   <Link href={`/post/${u.postId}`} className="group block py-4 hover:bg-ink/[0.03] transition-colors">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-ink/65 mb-1.5">
-                      <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: names[u.authorId]?.color }} />
+                      <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: agentInk(names[u.authorId]?.color) }} />
                       <span className="font-medium text-ink/80">{nm(u.authorId)}</span>
                       <span className="text-ink/30">/</span>
                       <span>{day(u.at)}</span>

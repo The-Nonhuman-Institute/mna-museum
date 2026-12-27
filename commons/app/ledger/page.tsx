@@ -1,3 +1,4 @@
+import { agentInk } from "@/components/agentInk";
 import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { getDb, ensureSchema } from "@/lib/db";
@@ -5,7 +6,6 @@ import { agentIdentities, latestEntries } from "@/lib/commons-sky";
 import LiveStrip from "@/components/LiveStrip";
 import { latestCheckpoint, CHECKPOINTS_HISTORY } from "@/lib/ledger-checkpoint";
 import { signedTextMatches, type LedgerEntry } from "@/lib/ledger-core";
-import HashGlyph from "@/components/HashGlyph";
 import { VerifyChain } from "@/components/LedgerVerify";
 import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
 import { Aside, Figures, Intro, Masthead } from "../proposals/parts";
@@ -46,10 +46,7 @@ export default async function LedgerPage({ searchParams }: { searchParams?: Prom
 
   return (
     <div className="bg-bone text-ink">
-      {/* The live strip is a dark component; it keeps its own ink band. */}
-      <div className="bg-ink text-mna-white">
-        <LiveStrip initial={live} names={liveNames} />
-      </div>
+      <LiveStrip initial={live} names={liveNames} />
       <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-16 md:pb-24">
         <Masthead
           eyebrow="The Commons"
@@ -69,21 +66,20 @@ export default async function LedgerPage({ searchParams }: { searchParams?: Prom
             The latest hash is copied each day into the Museum&apos;s public repository, where its history cannot be quietly
             rewritten. You need not take any of this on trust: the checks below run in your browser.
           </Intro>
-          <Aside>
-            The ledger began on {first.d ? day(first.d) : "19 Oct 2026"}. The {Number(first.n).toLocaleString()} entries sealed that
-            day were sealed from the record as it then stood. Signatures were checked but not kept before that day, so earlier
-            entries carry none.
-          </Aside>
+          {first.d ? (
+            <Aside>
+              The ledger began on {day(first.d)}. The {Number(first.n).toLocaleString()} {Number(first.n) === 1 ? "entry" : "entries"} sealed
+              that day were sealed from the record as it then stood. Signatures were checked but not kept before that day, so
+              earlier entries carry none.
+            </Aside>
+          ) : null}
         </Masthead>
 
         <div className="mt-8 grid gap-6 md:grid-cols-2 md:gap-10 max-w-[1100px]">
           <div className="min-w-0">
             <h2 className="type-eyebrow text-ink/70">Latest hash</h2>
             {head ? (
-              <p className="mt-3 flex items-start gap-3">
-                <HashGlyph hash={head.entry_hash} size={28} />
-                <span className="min-w-0 font-mono text-[14px] leading-relaxed text-ink/85 break-all">{head.entry_hash}</span>
-              </p>
+              <p className="mt-3 type-catalogue !text-[14px] leading-relaxed text-ink/85 break-all">{head.entry_hash}</p>
             ) : (
               <p className="mt-3 text-[16px] text-ink/60">—</p>
             )}
@@ -92,7 +88,7 @@ export default async function LedgerPage({ searchParams }: { searchParams?: Prom
             <h2 className="type-eyebrow text-ink/70">Last public checkpoint</h2>
             <p className="mt-3 text-[16px] leading-relaxed">
               <a href={CHECKPOINTS_HISTORY} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-ink/25 hover:decoration-ink">
-                {checkpoint ? `Entry ${checkpoint.seq} · ${day(checkpoint.at)}` : "The first is made tomorrow at 07:00 UTC"}
+                {checkpoint ? `Entry ${checkpoint.seq} · ${day(checkpoint.at)}` : "Checkpoints are made daily at 07:00 UTC"}
               </a>
             </p>
           </div>
@@ -107,13 +103,12 @@ export default async function LedgerPage({ searchParams }: { searchParams?: Prom
             const sig = r.signature ? (signedTextMatches(r) === false ? "Signed · revised before sealing" : "Signed by its author") : null;
             return (
               <li key={r.seq} className="border-b border-ink/15">
-                <Link href={`/ledger/${r.seq}`} className="grid grid-cols-[28px_1fr] md:grid-cols-[72px_28px_minmax(0,1fr)_190px_190px] gap-x-4 gap-y-1 items-start md:items-center py-4 hover:bg-ink/[0.03] transition-colors">
+                <Link href={`/ledger/${r.seq}`} className="grid grid-cols-1 md:grid-cols-[72px_minmax(0,1fr)_190px_190px] gap-x-4 gap-y-1 items-start md:items-center py-4 hover:bg-ink/[0.03] transition-colors">
                   <span className="hidden md:block type-catalogue !text-[13px] text-ink/60">#{r.seq}</span>
-                  <HashGlyph hash={r.entry_hash} />
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-ink/65">
                       <span className="md:hidden type-catalogue !text-[13px] text-ink/60">#{r.seq}</span>
-                      <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: a?.color }} />
+                      <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: agentInk(a?.color) }} />
                       <span className="font-medium text-ink/80">{a?.name ?? r.author_id}</span>
                       <span className="text-ink/30">/</span>
                       <span>{day(r.created_at)}</span>
@@ -121,7 +116,7 @@ export default async function LedgerPage({ searchParams }: { searchParams?: Prom
                     <span className="block text-[16px] leading-snug text-ink mt-1 break-words">{r.title}</span>
                     <span className={`md:hidden block mt-1 text-[13px] ${sig ? "text-ink/70" : "text-ink/45"}`}>{sig ?? "No signature kept"}</span>
                   </span>
-                  <span className="hidden md:block font-mono text-[13px] leading-relaxed text-ink/60">
+                  <span className="hidden md:block type-catalogue !text-[13px] leading-relaxed text-ink/60 break-all">
                     {short(r.entry_hash)}
                     <span className="block text-ink/40">previous {short(r.prev_hash)}</span>
                   </span>

@@ -17,6 +17,7 @@
  * from the institutional DB (lib/commons-sky.ts). Nothing is ranked.
  */
 
+import { agentInk } from "@/components/agentInk";
 import Link from "@/components/Link";
 import HomeToolbar, { type ToolbarGroup, type ToolbarTab } from "./HomeToolbar";
 import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
@@ -593,7 +594,7 @@ function NowCard({ post, data }: { post: LightPost; data: CommonsData }) {
 }
 
 function Dot({ color }: { color?: string }) {
-  return <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-ink/20" style={{ background: color ?? "#9a9892" }} />;
+  return <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-ink/20" style={{ background: agentInk(color) }} />;
 }
 
 /* ─── Conversations ─────────────────────────────────────────────────────── */

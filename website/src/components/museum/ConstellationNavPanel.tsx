@@ -4,20 +4,28 @@
  * The lower-third panel that appears inside any gallery interior
  * (Chamber, Solo Hall, Exhibition Hall) when the visitor is gazing
  * at one of the cross-sky constellations. Mirrors the field's
- * GalleryLabel — same surface (black/72 + thin border + the
- * tinted gallery name + key affordance) — so the navigation pattern
- * is identical from any vantage in the virtual museum.
+ * GalleryLabel — same solid ink panel, the tinted gallery name and the
+ * key affordance — so the navigation pattern is identical from any
+ * vantage in the virtual museum. On touch screens it rises above the
+ * movement joystick.
  *
- * Three differences from the field's GalleryLabel:
+ * Two differences from the field's GalleryLabel:
  *  - The aimed target can be the Archive (a *return*, not an enter).
  *    The eyebrow + verb change accordingly.
  *  - Each gallery interior may have richer or thinner state about
  *    what's featured in the other galleries — `subtitle` is optional.
- *  - Press-key on desktop is the gallery scene's own affordance
- *    (E or R, caller decides).
+ *  The galleries listen for E on desktop.
  */
 
 import { KeyCap } from "@/app/museum/MuseumField";
+import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
+import {
+  HUD_PANEL,
+  HUD_EYEBROW,
+  HUD_BUTTON_SMALL,
+  hudBottomClass,
+  hudCardWidthClass,
+} from "@/app/museum/hud-styles";
 
 export interface NavPanelTarget {
   id: string;
@@ -38,17 +46,12 @@ export interface NavPanelTarget {
 interface ConstellationNavPanelProps {
   target: NavPanelTarget;
   isTouch: boolean;
-  /** Keyboard key the gallery scene listens for. Defaults to "E" to
-   *  match the field; "R" is also passed by Chamber/Solo/Exhibition
-   *  for backwards-compat with the earlier prompt. */
-  keyLabel?: string;
   onActivate: () => void;
 }
 
 export default function ConstellationNavPanel({
   target,
   isTouch,
-  keyLabel = "E",
   onActivate,
 }: ConstellationNavPanelProps) {
   const tint = target.tint ?? "#cdb798";
@@ -57,44 +60,45 @@ export default function ConstellationNavPanel({
     : "Constellation · Gallery";
   const verb = target.isReturn ? "Return" : "Enter";
   return (
-    <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-12 z-20 max-w-[520px] w-[88vw]">
-      <div className="pointer-events-auto bg-black/72 backdrop-blur-[3px] border border-mna-white/20 px-6 py-4">
-        <div className="flex items-baseline gap-3 mb-1.5">
+    <div
+      className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${hudBottomClass(isTouch)} ${hudCardWidthClass(isTouch)}`}
+    >
+      <div className={`pointer-events-auto ${HUD_PANEL} px-5 py-4 sm:px-6`}>
+        <div className="flex items-center gap-2.5 mb-1.5">
           <span
             aria-hidden
-            className="w-1.5 h-1.5 rounded-full"
+            className="w-2 h-2 rounded-full"
             style={{ backgroundColor: tint, boxShadow: `0 0 8px ${tint}` }}
           />
-          <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-            {eyebrow}
-          </p>
+          <p className={HUD_EYEBROW}>{eyebrow}</p>
         </div>
         <p
-          className="font-display italic text-[20px] leading-tight mb-1"
+          className="text-[22px] font-bold leading-tight mb-1"
           style={{ color: tint }}
         >
           {target.name}
         </p>
         {target.subtitle ? (
-          <p className="text-[11px] font-sans tracking-[0.04em] text-mna-white/70 mb-3">
-            {target.subtitle}
-          </p>
+          <p className="text-[15px] text-mna-white/75 mb-4">{target.subtitle}</p>
         ) : (
           <div className="mb-3" aria-hidden />
         )}
-        <button
-          type="button"
-          onClick={onActivate}
-          className="inline-flex items-center gap-2 text-[10.5px] font-sans uppercase tracking-[0.26em] text-mna-white/85 hover:text-mna-white transition-colors border-b border-mna-white/35 pb-1"
-        >
+        <button type="button" onClick={onActivate} className={HUD_BUTTON_SMALL}>
           {isTouch ? (
-            <>
-              <span>Tap to {verb.toLowerCase()}</span>
-              <span aria-hidden>→</span>
-            </>
+            target.isReturn ? (
+              <>
+                <ArrowLeft size={15} />
+                <span>Return to {target.name}</span>
+              </>
+            ) : (
+              <>
+                <span>Enter {target.name}</span>
+                <ArrowRight size={15} />
+              </>
+            )
           ) : (
             <>
-              <KeyCap label={keyLabel} />
+              <KeyCap label="E" />
               <span>{verb}</span>
             </>
           )}

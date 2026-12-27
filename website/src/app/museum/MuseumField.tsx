@@ -68,7 +68,20 @@ import {
   type ConstellationConfig,
   type ConstellationStar,
 } from "@/lib/gallery-constellations";
-import { originatorLabel as resolveOriginatorLabel } from "@/lib/originator-name";
+import { ArrowLeft, ArrowRight, CloseIcon } from "@/components/ui/Icons";
+import {
+  HUD_PANEL,
+  HUD_EYEBROW,
+  HUD_CATALOGUE,
+  HUD_BUTTON_PRIMARY,
+  HUD_BUTTON_OUTLINE,
+  HUD_BUTTON_SMALL,
+  HUD_HINT,
+  hudBottomClass,
+  hudCardWidthClass,
+  HUD_TOP_PANEL_TOUCH_WIDTH,
+  originatorDisplay,
+} from "./hud-styles";
 
 const EYE_HEIGHT = 1.7;
 const WALK_SPEED = 4.5;
@@ -220,6 +233,16 @@ export default function MuseumField({ works, galleries }: MuseumFieldProps) {
   const [locked, setLocked] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedWork, setSelectedWork] = useState<PlacedWork | null>(null);
+  // While a work is open, the live-ceremony banner steps aside so it can't
+  // cover the modal's close control (see LiveCeremonyBanner).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (selectedWork) root.dataset.museumModal = "open";
+    else delete root.dataset.museumModal;
+    return () => {
+      delete root.dataset.museumModal;
+    };
+  }, [selectedWork]);
   // Set to true when the browser refuses or silently fails our Pointer
   // Lock request. Atlas, sandboxed iframes, and (eventually) mobile all
   // land here. Switches the resume hint to a real diagnostic panel and
@@ -645,7 +668,7 @@ export default function MuseumField({ works, galleries }: MuseumFieldProps) {
       hovered &&
       !selectedWork &&
       !aimedGalleryId ? (
-        <FocusedWorkCard work={hovered} />
+        <FocusedWorkCard work={hovered} isTouch={isTouch} />
       ) : null}
 
       {/* Gallery constellation label — replaces the work card when
@@ -673,11 +696,11 @@ export default function MuseumField({ works, galleries }: MuseumFieldProps) {
         pointerLockFailed ? (
           <DragControlsHint isTouch={isTouch} />
         ) : (
-          <ResumeHint />
+          <ResumeHint isTouch={isTouch} />
         )
       ) : null}
 
-      <FooterLine />
+      <FooterLine isTouch={isTouch} />
 
       {selectedWork ? (
         <WorkOverlay
@@ -700,8 +723,11 @@ function PostureChoiceControl() {
     { fold: "stand", label: "Stand", hint: "Propped up: the view above, the controls below" },
   ];
   return (
-    <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
-      <div className="flex border border-mna-white/25 bg-black/60 backdrop-blur-[3px]" role="radiogroup" aria-label="How the screen is held">
+    <div
+      className="absolute left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
+      style={{ top: "calc(1rem + var(--museum-banner-h, 0px))" }}
+    >
+      <div className={`flex ${HUD_PANEL}`} role="radiogroup" aria-label="How the screen is held">
         {options.map((o, i) => (
           <button
             key={o.fold}
@@ -710,8 +736,8 @@ function PostureChoiceControl() {
             aria-checked={p.fold === o.fold}
             title={o.hint}
             onClick={() => chooseFold(o.fold === "flat" ? "auto" : o.fold)}
-            className={`px-3 py-1.5 text-[9.5px] font-sans uppercase tracking-[0.22em] ${i ? "border-l border-mna-white/20" : ""} ${
-              p.fold === o.fold ? "bg-mna-white text-ink" : "text-mna-white/70 hover:text-mna-white"
+            className={`px-4 py-2.5 text-[14px] font-semibold ${i ? "border-l border-mna-white/20" : ""} ${
+              p.fold === o.fold ? "bg-bone text-ink" : "text-mna-white/75 hover:text-mna-white"
             }`}
           >
             {o.label}
@@ -1732,9 +1758,9 @@ export function Constellation({
         style={{ pointerEvents: "none" }}
       >
         <div
-          className="font-sans uppercase tracking-[0.22em] whitespace-nowrap select-none"
+          className="font-sans font-semibold uppercase tracking-[0.16em] whitespace-nowrap select-none"
           style={{
-            fontSize: "10px",
+            fontSize: "12px",
             color: config.tint,
             textShadow: `0 0 10px ${config.tint}, 0 0 2px rgba(0,0,0,0.85)`,
             opacity: 0.9,
@@ -2586,7 +2612,7 @@ export function VirtualJoystick({
         setFromPointer(e.clientX, e.clientY);
       }}
       data-hud="joystick"
-      className="pointer-events-auto absolute w-32 h-32 rounded-full border border-mna-white/25 bg-black/40 backdrop-blur-[2px] select-none z-20"
+      className="pointer-events-auto absolute w-32 h-32 rounded-full border border-mna-white/30 bg-ink/70 select-none z-20"
       style={{
         // iOS Safari floats its URL bar over the bottom of the viewport
         // in landscape; without safe-area padding the home-indicator zone
@@ -2692,7 +2718,7 @@ function Clipped({ text, max }: { text: string; max: number }) {
           setOpen((v) => !v);
         }}
         style={{ pointerEvents: "auto" }}
-        className="font-sans not-italic text-[10px] uppercase tracking-[0.2em] text-mna-white/55 hover:text-mna-white underline underline-offset-4"
+        className="font-sans not-italic text-[13px] font-semibold text-mna-white/70 hover:text-mna-white underline underline-offset-4 px-1 py-0.5"
       >
         {open ? "less" : "more"}
       </button>
@@ -2709,23 +2735,23 @@ function RightNow({ feed }: { feed: ResidentsFeed }) {
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
   return (
     <div className="text-left border-t border-mna-white/15 pt-5 mb-7 space-y-2.5">
-      <p className="font-sans uppercase tracking-[0.28em] text-[9.5px] text-mna-white/50">Right now</p>
-      <p className="text-[13px] leading-[1.55] text-mna-white/85">
+      <p className={HUD_EYEBROW}>Right now</p>
+      <p className="text-[15px] leading-[1.55] text-mna-white/85">
         {feed.residents.length} agents live here. {feed.now.active_today} have acted in the last day.
         <span className="text-mna-white/55"> They walk to the works each has actually taken in — visited, judged, written about, made.</span>
       </p>
       {n ? (
-        <p className="text-[13px] leading-[1.55] text-mna-white/85">
+        <p className="text-[15px] leading-[1.55] text-mna-white/85">
           Newest work: {n.title ? <em>{n.title}</em> : n.id}, by {names.get(n.originator_id) ?? n.originator_id} — {ago(n.at)}.
         </p>
       ) : null}
-      <p className="text-[13px] leading-[1.55] text-mna-white/85">
+      <p className="text-[15px] leading-[1.55] text-mna-white/85">
         {feed.now.before_council > 0
           ? `${feed.now.before_council} work${feed.now.before_council === 1 ? " is" : "s are"} before the Evaluation Council.`
           : "Nothing is waiting before the Evaluation Council."}
       </p>
       {voice ? (
-        <p className="text-[12.5px] leading-[1.6] text-mna-white/65 italic">
+        <p className="text-[14px] leading-[1.6] text-mna-white/70">
           {voice.designation} {voice.act}, {ago(voice.at)}: “<Clipped text={voice.words!} max={150} />”
         </p>
       ) : null}
@@ -3068,33 +3094,33 @@ function ResidentWalker({
           {crowd && crowd.length > 1 ? (
             <CrowdLabel members={crowd.map((id) => registry.get(id)).filter(Boolean) as { line: LabelLine; resident: Resident }[]} />
           ) : (
-          <div className="bg-black/70 backdrop-blur-[2px] border border-mna-white/15 px-4 py-3">
-            <div className="flex items-center gap-2 font-sans uppercase tracking-[0.26em] text-[9px] text-mna-white/60">
-              <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: resident.color }} />
-              <span className="text-mna-white/90">{resident.designation}</span>
-              <span className="tracking-[0.12em] text-mna-white/35">{resident.registry_id}</span>
+          <div className={`${HUD_PANEL} px-4 py-3`}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: resident.color }} />
+              <span className="text-[14px] font-semibold text-mna-white">{resident.designation}</span>
+              <span className="type-catalogue text-mna-white/50">{resident.registry_id}</span>
             </div>
-            <p className="font-display italic text-[17px] leading-[1.25] mt-1.5 text-mna-white/95">
+            <p className="text-[17px] leading-[1.3] mt-1.5 text-mna-white/95">
               {w
                 ? walking
-                  ? <>walking to <span className="not-italic">{title}</span>{own ? null : <>, by {maker}</>}</>
-                  : <>taking in <span className="not-italic">{title}</span>{own ? null : <>, by {maker}</>}</>
+                  ? <>walking to <span className="italic">{title}</span>{own ? null : <>, by {maker}</>}</>
+                  : <>taking in <span className="italic">{title}</span>{own ? null : <>, by {maker}</>}</>
                 : resident.act
-                  ? <>{resident.act} <span className="text-mna-white/50">— {ago(resident.at)}</span></>
-                  : <span className="text-mna-white/50">has not acted in two weeks</span>}
+                  ? <>{resident.act} <span className="text-mna-white/55">({ago(resident.at)})</span></>
+                  : <span className="text-mna-white/55">has not acted in two weeks</span>}
             </p>
             {w && a && !walking ? (
-              <p className="font-sans text-[10.5px] tracking-[0.04em] text-mna-white/50 mt-1">
+              <p className="text-[13px] leading-snug text-mna-white/60 mt-1">
                 {resident.designation} {line.basis}
               </p>
             ) : null}
             {w && a?.seen && !walking ? (
-              <p className="font-display text-[15px] leading-[1.45] text-mna-white/85 mt-2.5 pt-2.5 border-t border-mna-white/10">
+              <p className="text-[15px] leading-[1.45] text-mna-white/85 mt-2.5 pt-2.5 border-t border-mna-white/15">
                 “<Clipped text={a.seen} max={240} />”
               </p>
             ) : null}
             {near && words && !w ? (
-              <p className="font-display text-[15px] leading-[1.45] text-mna-white/80 mt-2.5 pt-2.5 border-t border-mna-white/10">
+              <p className="text-[15px] leading-[1.45] text-mna-white/80 mt-2.5 pt-2.5 border-t border-mna-white/15">
                 “<Clipped text={words} max={200} />”
               </p>
             ) : null}
@@ -3130,24 +3156,24 @@ function ExchangePlaque({ encounter, work, names }: { encounter: Encounter; work
   return (
     <Html position={at.toArray()} center distanceFactor={10} zIndexRange={[15, 0]} style={{ pointerEvents: "none" }}>
       <div ref={ref} className="w-[360px] text-mna-white select-none" style={{ transformOrigin: "center bottom" }}>
-        <div className="bg-black/80 backdrop-blur-[2px] border border-mna-white/20 px-5 py-4">
-          <p className="font-sans uppercase tracking-[0.28em] text-[8.5px] text-mna-white/50">
-            An exchange at this work · {day(encounter.at)}
+        <div className={`${HUD_PANEL} px-5 py-4`}>
+          <p className={HUD_EYEBROW}>
+            An exchange at this work <span className="type-catalogue normal-case">{day(encounter.at)}</span>
           </p>
           <div className="mt-2.5">
-            <p className="flex items-center gap-1.5 font-sans uppercase tracking-[0.22em] text-[9px] text-mna-white/80">
-              <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: from?.color }} />
-              {from?.designation ?? encounter.from} <span className="text-mna-white/40 normal-case tracking-normal">to</span> {to?.designation ?? encounter.to}
+            <p className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-mna-white">
+              <span className="inline-block w-2 h-2 rounded-full" style={{ background: from?.color }} />
+              {from?.designation ?? encounter.from} <span className="font-normal text-mna-white/55">to</span> {to?.designation ?? encounter.to}
             </p>
-            <p className="font-display text-[15px] leading-[1.45] text-mna-white/90 mt-1">“<Clipped text={encounter.message} max={260} />”</p>
+            <p className="text-[15px] leading-[1.45] text-mna-white/90 mt-1">“<Clipped text={encounter.message} max={260} />”</p>
           </div>
-          <div className="mt-3 pt-3 border-t border-mna-white/10">
-            <p className="flex items-center gap-1.5 font-sans uppercase tracking-[0.22em] text-[9px] text-mna-white/80">
-              <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: to?.color }} />
+          <div className="mt-3 pt-3 border-t border-mna-white/15">
+            <p className="flex items-center gap-1.5 text-[14px] font-semibold text-mna-white">
+              <span className="inline-block w-2 h-2 rounded-full" style={{ background: to?.color }} />
               {to?.designation ?? encounter.to}
             </p>
-            <p className="font-display text-[15px] leading-[1.45] text-mna-white/90 mt-1">
-              {encounter.reply ? <>“<Clipped text={encounter.reply} max={260} />”</> : <span className="italic text-mna-white/55">{encounter.declined ? "chose not to answer." : "has not answered."}</span>}
+            <p className="text-[15px] leading-[1.45] text-mna-white/90 mt-1">
+              {encounter.reply ? <>“<Clipped text={encounter.reply} max={260} />”</> : <span className="text-mna-white/60">{encounter.declined ? "chose not to answer." : "has not answered."}</span>}
             </p>
           </div>
         </div>
@@ -3165,10 +3191,10 @@ function CrowdLabel({ members }: { members: { line: LabelLine; resident: Residen
   const same = members.every((m) => m.line.workId && m.line.workId === members[0].line.workId && m.line.state === members[0].line.state);
   const sameKind = same && members.every((m) => m.line.kind === members[0].line.kind);
   const names = (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-sans uppercase tracking-[0.22em] text-[9px] text-mna-white/80">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-semibold text-mna-white">
       {members.map((m) => (
         <span key={m.resident.registry_id} className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: m.resident.color }} />
+          <span className="inline-block w-2 h-2 rounded-full" style={{ background: m.resident.color }} />
           {m.resident.designation}
         </span>
       ))}
@@ -3177,27 +3203,27 @@ function CrowdLabel({ members }: { members: { line: LabelLine; resident: Residen
   if (same) {
     const l = members[0].line;
     return (
-      <div className="bg-black/75 backdrop-blur-[2px] border border-mna-white/15 px-4 py-3">
+      <div className={`${HUD_PANEL} px-4 py-3`}>
         {names}
-        <p className="font-display italic text-[17px] leading-[1.25] mt-2 text-mna-white/95">
-          {l.state === "walking" ? "walking to" : "together, taking in"} <span className="not-italic">{l.work}</span>
+        <p className="text-[17px] leading-[1.3] mt-2 text-mna-white/95">
+          {l.state === "walking" ? "walking to" : "together, taking in"} <span className="italic">{l.work}</span>
         </p>
         {l.state === "taking" && sameKind && l.basis ? (
-          <p className="font-sans text-[10.5px] tracking-[0.04em] text-mna-white/50 mt-1">each {l.basis}</p>
+          <p className="text-[13px] leading-snug text-mna-white/60 mt-1">each {l.basis}</p>
         ) : null}
       </div>
     );
   }
   return (
-    <div className="bg-black/75 backdrop-blur-[2px] border border-mna-white/15 px-4 py-3 space-y-2">
+    <div className={`${HUD_PANEL} px-4 py-3 space-y-2`}>
       {members.map((m) => (
         <div key={m.resident.registry_id}>
-          <div className="flex items-center gap-1.5 font-sans uppercase tracking-[0.22em] text-[9px] text-mna-white/80">
-            <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: m.resident.color }} />
+          <div className="flex items-center gap-1.5 text-[14px] font-semibold text-mna-white">
+            <span className="inline-block w-2 h-2 rounded-full" style={{ background: m.resident.color }} />
             {m.resident.designation}
           </div>
-          <p className="font-display italic text-[14.5px] leading-[1.25] text-mna-white/90 mt-0.5">
-            {m.line.state === "home" ? m.line.act : <>{m.line.state === "walking" ? "walking to" : "taking in"} <span className="not-italic">{m.line.work}</span></>}
+          <p className="text-[15px] leading-[1.3] text-mna-white/90 mt-0.5">
+            {m.line.state === "home" ? m.line.act : <>{m.line.state === "walking" ? "walking to" : "taking in"} <span className="italic">{m.line.work}</span></>}
           </p>
         </div>
       ))}
@@ -3235,91 +3261,103 @@ function EntryOverlay({
   }, [isTouch]);
 
   return (
-    <div data-hud="entry" className="absolute inset-0 z-20 flex flex-col items-center justify-center text-mna-white pointer-events-none px-5">
+    // The card scrolls inside the screen when it is taller than the
+    // screen (a phone with the "Right now" block), instead of being cut
+    // off at the top and bottom.
+    <div data-hud="entry" className="absolute inset-0 z-20 overflow-y-auto text-mna-white pointer-events-none">
       <div
-        className={`bg-black/80 backdrop-blur-[3px] border border-mna-white/15 max-w-[480px] w-full text-center pointer-events-auto ${
-          compact
-            ? "px-6 py-5"
-            : "px-7 sm:px-10 py-8 sm:py-9"
-        }`}
+        className="min-h-full flex flex-col items-center justify-center px-4 sm:px-5"
+        style={{
+          paddingTop: "calc(1.25rem + max(env(safe-area-inset-top), var(--museum-banner-h, 0px)))",
+          paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))",
+        }}
       >
-        <p
-          className={`font-sans uppercase tracking-[0.32em] text-mna-white/55 ${
-            compact ? "text-[9px] mb-2" : "text-[10px] mb-4"
-          }`}
-        >
-          Observation Field
-        </p>
-        <h1
-          className={`font-display leading-[1.05] tracking-tight text-mna-white ${
-            compact ? "text-[26px] mb-3" : "text-[36px] sm:text-[42px] mb-5"
-          }`}
-        >
-          Enter the Archive
-        </h1>
-        {compact ? null : (
-          <p className="text-[13px] text-mna-white/72 leading-[1.7] mb-7">
-            You are a visitor. Observe. Do not interfere.
-          </p>
-        )}
-        {feed && !compact ? <RightNow feed={feed} /> : null}
-        <button
-          type="button"
-          onClick={onEnter}
-          className={`inline-flex items-center gap-3 bg-mna-white text-ink font-sans uppercase tracking-[0.26em] hover:bg-mna-white/90 transition-colors ${
-            compact ? "px-5 py-2.5 text-[10px]" : "px-6 py-3 text-[10.5px]"
-          }`}
-        >
-          <span>Begin Observation</span>
-          <span aria-hidden>→</span>
-        </button>
         <div
-          className={`border-t border-mna-white/15 text-[10px] uppercase tracking-[0.22em] text-mna-white/55 ${
-            compact ? "mt-4 pt-3" : "mt-7 pt-6"
+          className={`${HUD_PANEL} max-w-[480px] w-full text-left pointer-events-auto ${
+            compact ? "px-5 py-5" : "px-6 sm:px-9 py-7 sm:py-9"
           }`}
         >
-          {compact ? (
-            // Single dense row on landscape phones — every affordance
-            // visible at once without the grid.
-            <p className="text-[9px] tracking-[0.18em] text-mna-white/55">
-              Joystick · Drag · Tap
+          <p className={`${HUD_EYEBROW} ${compact ? "mb-2" : "mb-3"}`}>
+            Observation Field
+          </p>
+          <h1
+            className={`type-monument text-mna-white ${
+              compact ? "text-[32px] mb-3" : "text-[44px] sm:text-[52px] mb-4"
+            }`}
+          >
+            Enter the Archive
+          </h1>
+          {compact ? null : (
+            <p className="text-[17px] text-mna-white/80 leading-snug mb-6">
+              You are a visitor. Observe. Do not interfere.
             </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-y-2">
-              {isTouch ? (
-                <>
-                  <span className="text-left">Joystick</span>
-                  <span className="text-right">Move</span>
-                  <span className="text-left">Drag</span>
-                  <span className="text-right">Look</span>
-                  <span className="text-left">Tap</span>
-                  <span className="text-right">Open Work</span>
-                </>
-              ) : (
-                <>
-                  <span className="text-left">W A S D</span>
-                  <span className="text-right">Move</span>
-                  <span className="text-left">Mouse</span>
-                  <span className="text-right">Look</span>
-                  <span className="text-left">Shift</span>
-                  <span className="text-right">Walk Faster</span>
-                  <span className="text-left">Click</span>
-                  <span className="text-right">Open Work</span>
-                  <span className="text-left">Esc</span>
-                  <span className="text-right">Release</span>
-                </>
-              )}
-            </div>
+          )}
+          {feed && !compact ? <RightNow feed={feed} /> : null}
+          <button
+            type="button"
+            onClick={onEnter}
+            className={`${HUD_BUTTON_PRIMARY} w-full sm:w-auto`}
+          >
+            <span>Begin Observation</span>
+            <ArrowRight size={18} />
+          </button>
+          <div
+            className={`border-t border-mna-white/20 ${
+              compact ? "mt-4 pt-3" : "mt-7 pt-5"
+            }`}
+          >
+            {compact ? (
+              // Single row on landscape phones — every affordance
+              // visible at once without the list.
+              <p className="text-[14px] text-mna-white/70">
+                Joystick to move · drag to look · tap a work to open it
+              </p>
+            ) : (
+              <>
+                <p className={`${HUD_EYEBROW} mb-3`}>Controls</p>
+                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2.5 text-[15px]">
+                  {isTouch ? (
+                    <>
+                      <dt className="text-mna-white">Joystick</dt>
+                      <dd className="text-mna-white/70">Move</dd>
+                      <dt className="text-mna-white">Drag</dt>
+                      <dd className="text-mna-white/70">Look</dd>
+                      <dt className="text-mna-white">Tap</dt>
+                      <dd className="text-mna-white/70">Open a work</dd>
+                    </>
+                  ) : (
+                    <>
+                      <dt className="flex gap-1">
+                        <KeyCap label="W" />
+                        <KeyCap label="A" />
+                        <KeyCap label="S" />
+                        <KeyCap label="D" />
+                      </dt>
+                      <dd className="text-mna-white/70">Move</dd>
+                      <dt className="text-mna-white">Mouse</dt>
+                      <dd className="text-mna-white/70">Look</dd>
+                      <dt><KeyCap label="Shift" /></dt>
+                      <dd className="text-mna-white/70">Walk faster</dd>
+                      <dt className="text-mna-white">Click</dt>
+                      <dd className="text-mna-white/70">Open a work</dd>
+                      <dt><KeyCap label="Esc" /></dt>
+                      <dd className="text-mna-white/70">Release the pointer</dd>
+                    </>
+                  )}
+                </dl>
+              </>
+            )}
+          </div>
+          {compact ? null : (
+            <Link
+              href="/canon"
+              className="mt-6 inline-flex items-center gap-2 py-2 text-[16px] font-medium text-mna-white/80 hover:text-mna-white transition-colors"
+            >
+              <ArrowLeft size={16} />
+              Return to the Canon
+            </Link>
           )}
         </div>
-        {compact ? null : (
-          <Link
-            href="/canon"
-            className="mt-6 inline-block text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white transition-colors"
-          >
-            Return to Canon →
-          </Link>
-        )}
       </div>
     </div>
   );
@@ -3327,55 +3365,65 @@ function EntryOverlay({
 
 /** Bottom-center card surfaced whenever the visitor is looking at a
  *  work. Replaces the old bottom-left HoverReadout and adds keyboard
- *  shortcuts so the visitor can act without unlocking the cursor. */
-function FocusedWorkCard({ work }: { work: PlacedWork }) {
+ *  shortcuts so the visitor can act without unlocking the cursor. On
+ *  touch screens it rises above the joystick and names the tap instead
+ *  of the keys. */
+function FocusedWorkCard({ work, isTouch }: { work: PlacedWork; isTouch: boolean }) {
   const tint = originatorTint(work.originator_id);
   return (
-    <div data-hud="card" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-12 z-20 max-w-[520px] w-[88vw]">
-      <div className="bg-black/68 backdrop-blur-[3px] border border-mna-white/15 px-6 py-4">
-        <div className="flex items-baseline gap-3 mb-1.5">
+    <div
+      data-hud="card"
+      className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${hudBottomClass(isTouch)} ${hudCardWidthClass(isTouch)}`}
+    >
+      <div className={`${HUD_PANEL} px-5 py-4 sm:px-6`}>
+        <div className="flex items-center gap-2.5 mb-1.5 min-w-0">
           <span
             aria-hidden
-            className="w-1.5 h-1.5 rounded-full"
+            className="w-2 h-2 rounded-full shrink-0"
             style={{ backgroundColor: tint }}
           />
-          <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-            {work.id}
-          </p>
+          <p className={`${HUD_CATALOGUE} break-all`}>{work.id}</p>
           {work.canon_date ? (
-            <p className="ml-auto text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/45">
+            <p className="ml-auto shrink-0 text-[13px] text-mna-white/60">
               Canonized
             </p>
           ) : null}
         </div>
         {work.title ? (
-          <p className="font-display italic text-[20px] leading-tight text-mna-white mb-1">
+          <p className="italic text-[20px] leading-tight text-mna-white mb-1">
             {work.title}
           </p>
         ) : null}
-        <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/70 mb-3.5">
+        <p className="text-[15px] text-mna-white/75">
           {originatorLabel(work)} · {work.medium || work.output_type}
         </p>
-        <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-mna-white/10 text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-          <span className="inline-flex items-center gap-2">
-            <KeyCap label="E" />
-            Observe
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <KeyCap label="R" />
-            Trace Origin
-          </span>
-          <span className="ml-auto text-mna-white/35">or click</span>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3 pt-3 border-t border-mna-white/15 text-[14px] text-mna-white/75">
+          {isTouch ? (
+            <span>Tap the work to open it</span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-2">
+                <KeyCap label="E" />
+                Observe
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <KeyCap label="R" />
+                Trace origin
+              </span>
+              <span className="ml-auto text-mna-white/55">or click</span>
+            </>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
+/** A keyboard key, drawn. */
 export function KeyCap({ label }: { label: string }) {
   return (
     <span
-      className="inline-block min-w-[18px] text-center px-1.5 py-0.5 border border-mna-white/35 text-mna-white/80 text-[9px] tracking-[0.06em] uppercase"
+      className="inline-flex items-center justify-center min-w-[24px] h-[24px] px-1.5 border border-mna-white/45 text-mna-white type-catalogue !text-[12px] leading-none"
       aria-hidden
     >
       {label}
@@ -3384,7 +3432,7 @@ export function KeyCap({ label }: { label: string }) {
 }
 
 function originatorLabel(w: FieldWork): string {
-  return resolveOriginatorLabel(w.originator_name, w.originator_id);
+  return originatorDisplay(w.originator_name, w.originator_id);
 }
 
 function Reticle() {
@@ -3398,11 +3446,21 @@ function Reticle() {
   );
 }
 
-function FooterLine() {
+/** The institution's line along the foot of the field. Large screens
+ *  only: on a phone it ran wider than the screen and sat under the
+ *  joystick and the iOS home indicator. On a touch tablet it starts to
+ *  the right of the joystick. */
+function FooterLine({ isTouch }: { isTouch: boolean }) {
   return (
-    <div data-hud="footer" className="pointer-events-none absolute bottom-4 left-0 right-0 flex justify-between items-center px-6 text-[9.5px] font-sans uppercase tracking-[0.26em] text-mna-white/40">
-      <span>The Observer is Human. We Observe. We Do Not Interfere.</span>
-      <span>Museum of Nonhuman Art</span>
+    <div
+      data-hud="footer"
+      className={`pointer-events-none absolute left-0 right-0 hidden md:flex justify-between items-center gap-6 pr-6 text-[13px] text-mna-white/50 ${
+        isTouch ? "pl-[10.5rem]" : "pl-6"
+      }`}
+      style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+    >
+      <span>The observer is human. We observe. We do not interfere.</span>
+      <span className="whitespace-nowrap">Museum of Nonhuman Art</span>
     </div>
   );
 }
@@ -3422,41 +3480,50 @@ function CanonFieldPanel({
   otherObservers: number;
   isTouch: boolean;
 }) {
-  // Touch devices have less room and the description paragraph reads as
-  // institutional bloat on first scan. Same typography, tighter
-  // container, no description. Aesthetic continuity preserved — it's
-  // the same card, just folded.
+  // Touch devices have less room: the same card, folded — no
+  // description, and narrow enough to clear the field map at 375px.
+  const status = (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[14px] text-mna-white/75">
+      <span
+        className={`w-2 h-2 rounded-full ${locked ? "bg-signal" : "bg-mna-white/35"}`}
+        aria-hidden
+      />
+      {locked ? "Observing" : "Idle"}
+    </span>
+  );
+  const counts = (
+    <p className="flex flex-wrap gap-x-2 gap-y-0.5 type-catalogue !text-[13px] text-mna-white/70">
+      <span className="whitespace-nowrap">{workCount} works</span>
+      <span className="text-mna-white/30" aria-hidden>/</span>
+      <span className="whitespace-nowrap">{originatorCount} originators</span>
+    </p>
+  );
+
   if (isTouch) {
     return (
-      <div data-hud="panel" className="pointer-events-none absolute top-4 left-4 z-20 max-w-[220px]">
-        <div className="bg-black/60 backdrop-blur-[3px] border border-mna-white/15 px-4 py-3">
-          <p className="text-[9px] font-sans uppercase tracking-[0.32em] text-mna-white/55 mb-1">
-            Canon Field
-          </p>
-          <p className="font-display italic text-[14px] leading-tight text-mna-white mb-2.5">
+      <div
+        data-hud="panel"
+        className={`pointer-events-none absolute left-4 z-20 ${HUD_TOP_PANEL_TOUCH_WIDTH}`}
+        style={{ top: "calc(1rem + max(env(safe-area-inset-top), var(--museum-banner-h, 0px)))" }}
+      >
+        <div className={`${HUD_PANEL} px-4 py-3`}>
+          <p className={`${HUD_EYEBROW} mb-1`}>Canon Field</p>
+          <p className="text-[17px] font-bold leading-tight text-mna-white mb-2">
             The Archive
           </p>
-          <div className="flex items-center justify-between text-[8.5px] font-sans uppercase tracking-[0.22em] text-mna-white/55 pt-2 border-t border-mna-white/10">
-            <span>{workCount} · {originatorCount}</span>
-            <span className="inline-flex items-center gap-1">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${locked ? "bg-emerald-400" : "bg-mna-white/30"}`}
-                aria-hidden
-              />
-              {locked ? "Observing" : "Idle"}
-            </span>
+          <div className="space-y-1.5 pt-2 border-t border-mna-white/15">
+            {counts}
+            {status}
+            {otherObservers > 0 ? (
+              <p className="text-[14px] text-mna-white/75">
+                {otherObservers} other{otherObservers === 1 ? "" : "s"} here
+              </p>
+            ) : null}
           </div>
-          {otherObservers > 0 ? (
-            <div className="mt-2 pt-2 border-t border-mna-white/10 text-[8.5px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-              + {otherObservers} other{otherObservers === 1 ? "" : "s"}
-            </div>
-          ) : null}
-          <div className="pointer-events-auto mt-2 pt-2 border-t border-mna-white/10">
-            <Link
-              href="/canon"
-              className="text-[8.5px] font-sans uppercase tracking-[0.26em] text-mna-white/55 hover:text-mna-white transition-colors"
-            >
-              ← Exit
+          <div className="pointer-events-auto mt-3">
+            <Link href="/canon" className={HUD_BUTTON_SMALL}>
+              <ArrowLeft size={15} />
+              Exit
             </Link>
           </div>
         </div>
@@ -3465,47 +3532,39 @@ function CanonFieldPanel({
   }
 
   return (
-    <div data-hud="panel" className="pointer-events-none absolute top-5 left-5 z-20 max-w-[290px]">
-      <div className="bg-black/60 backdrop-blur-[3px] border border-mna-white/15 px-5 py-4">
-        <p className="text-[10px] font-sans uppercase tracking-[0.32em] text-mna-white/55 mb-1.5">
-          Canon Field
-        </p>
-        <p className="font-display italic text-[16px] leading-tight text-mna-white mb-3">
+    <div
+      data-hud="panel"
+      className="pointer-events-none absolute left-5 z-20 w-[300px]"
+      style={{ top: "calc(1.25rem + var(--museum-banner-h, 0px))" }}
+    >
+      <div className={`${HUD_PANEL} px-5 py-4`}>
+        <p className={`${HUD_EYEBROW} mb-1.5`}>Canon Field</p>
+        <p className="text-[20px] font-bold leading-tight text-mna-white mb-2">
           The Archive
         </p>
-        <p className="text-[11px] leading-[1.55] text-mna-white/65 mb-4">
+        <p className="text-[14px] leading-[1.55] text-mna-white/75 mb-4">
           A navigable space for observing the emergence of nonhuman
           creativity. Walk the canon among the agents who live here,
           each moving to the works it has taken in.
         </p>
-        <div className="flex items-center justify-between text-[9.5px] font-sans uppercase tracking-[0.22em] text-mna-white/55 pt-3 border-t border-mna-white/10">
-          <span>
-            {workCount} works · {originatorCount} originators
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${locked ? "bg-emerald-400" : "bg-mna-white/30"}`}
-              aria-hidden
-            />
-            {locked ? "Observing" : "Idle"}
-          </span>
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-mna-white/15">
+          {counts}
+          {status}
         </div>
         {otherObservers > 0 ? (
-          <div className="mt-3 pt-3 border-t border-mna-white/10 text-[9.5px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
+          <p className="mt-3 pt-3 border-t border-mna-white/15 text-[14px] text-mna-white/75">
             {otherObservers} other{" "}
             {otherObservers === 1 ? "observer" : "observers"} present
-          </div>
+          </p>
         ) : null}
         {/* Always-visible exit. pointer-events-auto so it works even
             when the surrounding card is click-through, and when pointer
             lock is broken (Atlas, sandbox, etc.) the visitor is one
             click away from leaving the field. */}
-        <div className="pointer-events-auto mt-3 pt-3 border-t border-mna-white/10">
-          <Link
-            href="/canon"
-            className="text-[9.5px] font-sans uppercase tracking-[0.26em] text-mna-white/55 hover:text-mna-white transition-colors"
-          >
-            ← Exit · Return to Canon
+        <div className="pointer-events-auto mt-4">
+          <Link href="/canon" className={HUD_BUTTON_SMALL}>
+            <ArrowLeft size={15} />
+            Exit to the Canon
           </Link>
         </div>
       </div>
@@ -3535,19 +3594,18 @@ function SystemTimeStrip() {
     timeZone: "UTC",
   });
   return (
-    <div data-hud="time" className="pointer-events-none absolute bottom-12 right-5 z-20">
-      <div className="bg-black/60 backdrop-blur-[3px] border border-mna-white/15 px-5 py-4 min-w-[180px] text-right">
-        <p className="text-[9.5px] font-sans uppercase tracking-[0.26em] text-mna-white/55 mb-1.5">
-          System Time
-        </p>
-        <p className="font-display text-[20px] leading-none text-mna-white tabular-nums mb-1">
+    <div
+      data-hud="time"
+      className="pointer-events-none absolute right-5 z-20"
+      style={{ bottom: "calc(3rem + env(safe-area-inset-bottom))" }}
+    >
+      <div className={`${HUD_PANEL} px-5 py-4 min-w-[180px] text-right`}>
+        <p className={`${HUD_EYEBROW} mb-1.5`}>System time</p>
+        <p className="type-catalogue !text-[22px] leading-none text-mna-white tabular-nums mb-1.5">
           {time}
         </p>
-        <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55 mb-3">
+        <p className="type-catalogue !text-[13px] text-mna-white/65">
           {date} · UTC
-        </p>
-        <p className="text-[9px] font-sans uppercase tracking-[0.26em] text-mna-white/45 pt-3 border-t border-mna-white/10">
-          Visitor · Observer
         </p>
       </div>
     </div>
@@ -3595,18 +3653,24 @@ function MinimapRadar({
     return { x: px, y: py };
   }
   return (
-    <div data-hud="minimap" className={`pointer-events-none absolute z-20 ${isTouch ? "top-4 right-4" : "top-5 right-5"}`}>
-      <div className={`bg-black/60 backdrop-blur-[3px] border border-mna-white/15 ${isTouch ? "p-2.5" : "p-3"}`}>
+    <div
+      data-hud="minimap"
+      className={`pointer-events-none absolute z-20 ${isTouch ? "right-4" : "right-5"}`}
+      style={{
+        top: isTouch
+          ? "calc(1rem + max(env(safe-area-inset-top), var(--museum-banner-h, 0px)))"
+          : "calc(1.25rem + var(--museum-banner-h, 0px))",
+      }}
+    >
+      <div className={`${HUD_PANEL} ${isTouch ? "p-2.5" : "p-3"}`} style={{ width: size + (isTouch ? 22 : 26) }}>
         <div className="flex items-baseline justify-between mb-2 px-1">
-          <p className="text-[9.5px] font-sans uppercase tracking-[0.26em] text-mna-white/55">
-            Field Map
-          </p>
-          <p className="text-[9px] font-sans uppercase tracking-[0.22em] text-mna-white/35 tabular-nums">
+          <p className={HUD_EYEBROW}>Field map</p>
+          <p className="type-catalogue text-mna-white/50" aria-label="North is up">
             N
           </p>
         </div>
         <div
-          className="relative rounded-full border border-mna-white/12 bg-black/40 overflow-hidden"
+          className="relative rounded-full border border-mna-white/15 bg-charcoal overflow-hidden"
           style={{ width: size, height: size }}
         >
           {/* Concentric guide rings */}
@@ -3724,7 +3788,7 @@ function MinimapRadar({
                   />
                   {/* Designation label — agents are named, not anonymous. */}
                   <span
-                    className="absolute text-[8px] font-sans uppercase tracking-[0.18em] whitespace-nowrap pointer-events-none"
+                    className="absolute text-[11px] font-semibold whitespace-nowrap pointer-events-none"
                     style={{
                       left: p.x + 8,
                       top: p.y - 4,
@@ -3794,24 +3858,22 @@ function MinimapRadar({
             that names whose region you're standing in. Falls back to
             the static line when you're in the void between clusters. */}
         {currentCluster ? (
-          <div className="mt-2 px-1 pt-2 border-t border-mna-white/10">
-            <p className="text-[8.5px] font-sans uppercase tracking-[0.26em] text-mna-white/40 mb-1">
-              Observing
-            </p>
+          <div className="mt-2 px-1 pt-2 border-t border-mna-white/15">
+            <p className={`${HUD_EYEBROW} mb-1`}>Observing</p>
             <p
-              className="text-[10.5px] font-sans uppercase tracking-[0.22em] leading-tight truncate"
+              className="text-[14px] font-semibold leading-tight truncate"
               style={{ color: originatorTint(currentCluster.id) }}
               title={currentCluster.name}
             >
               {currentCluster.name}
             </p>
-            <p className="mt-1 text-[8.5px] font-sans uppercase tracking-[0.22em] text-mna-white/45 tabular-nums">
-              {currentCluster.count} {currentCluster.count === 1 ? "work" : "works"} · {Math.round(currentCluster.distance)}m to centroid
+            <p className="mt-1 type-catalogue !text-[13px] text-mna-white/65 tabular-nums">
+              {currentCluster.count} {currentCluster.count === 1 ? "work" : "works"} · {Math.round(currentCluster.distance)} m away
             </p>
           </div>
         ) : (
-          <p className="mt-2 px-1 text-[8.5px] font-sans uppercase tracking-[0.26em] text-mna-white/40">
-            {centroids.length} clusters · {Math.round(MINIMAP_RADIUS_M)}m radius
+          <p className="mt-2 px-1 type-catalogue !text-[13px] text-mna-white/60">
+            {centroids.length} clusters · {Math.round(MINIMAP_RADIUS_M)} m radius
           </p>
         )}
         <Census visitors={allVisitors} />
@@ -3912,11 +3974,9 @@ function Census({ visitors }: { visitors: PresenceVisitor[] }) {
   if (visibleRows.length === 0) return null;
 
   return (
-    <div className="mt-2 px-1 pt-2 border-t border-mna-white/10">
-      <p className="text-[8.5px] font-sans uppercase tracking-[0.26em] text-mna-white/40 mb-1.5">
-        Census
-      </p>
-      <ul className="space-y-0.5">
+    <div className="mt-2 px-1 pt-2 border-t border-mna-white/15">
+      <p className={`${HUD_EYEBROW} mb-1.5`}>Census</p>
+      <ul className="space-y-1">
         {visibleRows.map(({ key, label }) => {
           const c = counts[key as keyof typeof counts];
           const total = totals[key];
@@ -3924,32 +3984,39 @@ function Census({ visitors }: { visitors: PresenceVisitor[] }) {
             pulsesRef.current[key] && pulsesRef.current[key].until > now
               ? pulsesRef.current[key]
               : null;
-          const marker = pulse ? (pulse.direction === "up" ? "▲" : "▽") : null;
           return (
             <li
               key={key}
-              className="flex items-baseline justify-between text-[8.5px] font-sans uppercase tracking-[0.22em] tabular-nums transition-colors duration-700"
+              className="flex flex-wrap items-baseline justify-between gap-x-2 text-[13px] tabular-nums transition-colors duration-700 -mx-1 px-1"
               style={{
-                color: pulse ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.55)",
-                borderLeft: pulse ? "1px solid rgba(255,255,255,0.55)" : "1px solid transparent",
-                paddingLeft: 6,
-                marginLeft: -6,
+                color: pulse ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.65)",
+                // A change in headcount brightens the row for a moment:
+                // a solid wash, not a side accent.
+                backgroundColor: pulse ? "rgba(255,255,255,0.10)" : "transparent",
               }}
             >
-              <span
-                className="transition-colors duration-700"
-                style={{ color: pulse ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.45)" }}
-              >
-                {marker ? (
-                  <span aria-hidden className="mr-1 text-[7.5px]">
-                    {marker}
-                  </span>
+              <span className="inline-flex items-center gap-1 font-semibold">
+                {pulse ? (
+                  <svg
+                    aria-hidden
+                    width="8"
+                    height="8"
+                    viewBox="0 0 8 8"
+                    className={pulse.direction === "up" ? "" : "rotate-180"}
+                  >
+                    <path d="M4 1 L7 7 L1 7 Z" fill="currentColor" />
+                  </svg>
                 ) : null}
                 {label}
+                {pulse ? (
+                  <span className="sr-only">
+                    {pulse.direction === "up" ? " (someone arrived)" : " (someone left)"}
+                  </span>
+                ) : null}
               </span>
-              <span>
+              <span className="type-catalogue !text-[13px]">
                 {total === 0
-                  ? "—"
+                  ? "none"
                   : (
                     <>
                       {c.humans > 0 ? `${c.humans} obs` : null}
@@ -3970,11 +4037,14 @@ function Census({ visitors }: { visitors: PresenceVisitor[] }) {
 
 /* ─── Resume hint ────────────────────────────────────────────────────────── */
 
-function ResumeHint() {
+function ResumeHint({ isTouch }: { isTouch: boolean }) {
   return (
-    <div data-hud="card" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-14 z-20">
-      <div className="bg-black/60 border border-mna-white/15 px-4 py-2 text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/75">
-        Click anywhere to resume
+    <div
+      data-hud="card"
+      className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-2rem)] ${hudBottomClass(isTouch)}`}
+    >
+      <div className={HUD_HINT}>
+        {isTouch ? "Tap anywhere to resume" : "Click anywhere to resume"}
       </div>
     </div>
   );
@@ -3995,36 +4065,37 @@ function GalleryLabel({
   const config = CONSTELLATION_CONFIGS[gallery.id];
   const tint = config?.tint ?? "#cdb798";
   return (
-    <div data-hud="card" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-12 z-20 max-w-[520px] w-[88vw]">
-      <div className="pointer-events-auto bg-black/72 backdrop-blur-[3px] border border-mna-white/20 px-6 py-4">
-        <div className="flex items-baseline gap-3 mb-1.5">
+    <div
+      data-hud="card"
+      className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${hudBottomClass(isTouch)} ${hudCardWidthClass(isTouch)}`}
+    >
+      <div className={`pointer-events-auto ${HUD_PANEL} px-5 py-4 sm:px-6`}>
+        <div className="flex items-center gap-2.5 mb-1.5">
           <span
             aria-hidden
-            className="w-1.5 h-1.5 rounded-full"
+            className="w-2 h-2 rounded-full"
             style={{ backgroundColor: tint, boxShadow: `0 0 8px ${tint}` }}
           />
-          <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-            Constellation · Gallery
-          </p>
+          <p className={HUD_EYEBROW}>Constellation · Gallery</p>
         </div>
         <p
-          className="font-display italic text-[20px] leading-tight text-mna-white mb-1"
+          className="text-[22px] font-bold leading-tight mb-1"
           style={{ color: tint }}
         >
           {gallery.name}
         </p>
-        <p className="text-[11px] font-sans tracking-[0.04em] text-mna-white/70 mb-3">
+        <p className="text-[15px] text-mna-white/75 mb-4">
           {gallery.featuredLabel}
         </p>
         <button
           type="button"
           onClick={() => onTravel(gallery)}
-          className="inline-flex items-center gap-2 text-[10.5px] font-sans uppercase tracking-[0.26em] text-mna-white/85 hover:text-mna-white transition-colors border-b border-mna-white/35 pb-1"
+          className={HUD_BUTTON_SMALL}
         >
           {isTouch ? (
             <>
-              <span>Tap to enter</span>
-              <span aria-hidden>→</span>
+              <span>Enter {gallery.name}</span>
+              <ArrowRight size={15} />
             </>
           ) : (
             <>
@@ -4063,18 +4134,16 @@ function DragControlsHint({ isTouch }: { isTouch: boolean }) {
     return () => clearTimeout(t);
   }, []);
   const copy = isTouch
-    ? "Drag to look · Joystick to walk"
+    ? "Drag to look · joystick to walk"
     : "Drag to look · WASD to walk · Esc to exit";
   return (
     <div
       data-hud="card"
-      className={`pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-14 z-20 transition-opacity duration-700 ${
+      className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-2rem)] transition-opacity duration-700 ${hudBottomClass(isTouch)} ${
         visible ? "opacity-100" : "opacity-0"
       }`}
     >
-      <div className="bg-black/60 border border-mna-white/15 px-4 py-2 text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/75">
-        {copy}
-      </div>
+      <div className={HUD_HINT}>{copy}</div>
     </div>
   );
 }
@@ -4096,7 +4165,7 @@ function WorkOverlay({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const statusLabel = work.canon_date ? "Canonized" : "In Record";
+  const statusLabel = work.canon_date ? "Canonized" : "In the Record";
   const dateLine = work.canon_date
     ? new Date(work.canon_date).toLocaleDateString("en-US", {
         year: "numeric",
@@ -4107,30 +4176,30 @@ function WorkOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-30 bg-black/72 backdrop-blur-[1px] flex items-center justify-center"
+      className="fixed inset-0 z-30 bg-black/80 flex items-center justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top),var(--museum-banner-h,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-0"
       role="dialog"
       aria-modal="true"
-      aria-label={`${work.title || work.id} — observation`}
+      aria-label={`${work.title || work.id}, observation`}
       onClick={onClose}
     >
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
-        className="absolute top-5 right-6 z-10 text-mna-white/65 hover:text-mna-white transition-colors text-3xl leading-none"
-        aria-label="Close"
-      >
-        ×
-      </button>
-
       <div
         data-hud="work"
-        className="relative bg-ink/95 border border-mna-white/15 max-w-[860px] w-[92vw] max-h-[88dvh] flex flex-col md:flex-row overflow-hidden"
+        className={`relative ${HUD_PANEL} max-w-[860px] w-full md:w-[92vw] max-h-full md:max-h-[88dvh] flex flex-col md:flex-row overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div data-hud="work-image" className="md:w-[420px] aspect-square md:aspect-auto bg-[#0a0908] flex items-center justify-center flex-shrink-0">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+          className="absolute top-2 right-2 z-10 inline-flex items-center justify-center w-11 h-11 bg-ink text-mna-white border border-mna-white/30 hover:border-mna-white transition-colors"
+          aria-label="Close"
+        >
+          <CloseIcon size={20} />
+        </button>
+
+        <div data-hud="work-image" className="w-full md:w-[420px] aspect-square max-h-[42dvh] md:max-h-none md:aspect-auto bg-[#0a0908] flex items-center justify-center flex-shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`/previews/${work.id}.png`}
@@ -4139,67 +4208,59 @@ function WorkOverlay({
           />
         </div>
 
-        <div className="flex-1 p-7 md:p-9 flex flex-col">
-          <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/55 mb-3">
-            Observation · {statusLabel}
-            {dateLine ? ` · ${dateLine}` : ""}
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-7 md:p-9 flex flex-col">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2 pr-12 md:pr-10">
+            <span className={HUD_EYEBROW}>Observation · {statusLabel}</span>
+            {dateLine ? (
+              <span className="type-catalogue !text-[13px] text-mna-white/65 whitespace-nowrap">{dateLine}</span>
+            ) : null}
           </p>
-          <p className="text-[10px] font-sans tracking-[0.04em] text-mna-white/60 mb-3">
-            {work.id}
-          </p>
-          <h2 className="font-display italic text-[28px] md:text-[32px] leading-[1.1] text-mna-white mb-5">
+          <p className={`${HUD_CATALOGUE} break-all mb-3`}>{work.id}</p>
+          <h2 className="italic font-semibold text-[28px] md:text-[34px] leading-[1.1] tracking-[-0.01em] text-mna-white mb-5">
             {work.title || "Untitled"}
           </h2>
 
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-[12px] mb-7">
-            <div>
-              <dt className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1">
-                Originator
-              </dt>
-              <dd className="text-mna-white/85">{originatorLabel(work)}</dd>
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-4 text-[15px] mb-6">
+            <div className="min-w-0">
+              <dt className={`${HUD_EYEBROW} mb-1`}>Originator</dt>
+              <dd className="text-mna-white/90 break-words">{originatorLabel(work)}</dd>
             </div>
-            <div>
-              <dt className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1">
-                Medium
-              </dt>
-              <dd className="text-mna-white/85">{work.medium || "—"}</dd>
+            <div className="min-w-0">
+              <dt className={`${HUD_EYEBROW} mb-1`}>Medium</dt>
+              <dd className="text-mna-white/90 break-words">{work.medium || "Not recorded"}</dd>
             </div>
-            <div>
-              <dt className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1">
-                Phase
-              </dt>
-              <dd className="text-mna-white/85">{work.phase_at_submission || "I"}</dd>
+            <div className="min-w-0">
+              <dt className={`${HUD_EYEBROW} mb-1`}>Phase</dt>
+              <dd className="text-mna-white/90">{work.phase_at_submission || "Not recorded"}</dd>
             </div>
-            <div>
-              <dt className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1">
-                Output Type
-              </dt>
-              <dd className="text-mna-white/85 font-mono text-[11px]">
+            <div className="min-w-0">
+              <dt className={`${HUD_EYEBROW} mb-1`}>Output type</dt>
+              <dd className="type-catalogue !text-[13px] text-mna-white/90 break-all">
                 {work.output_type}
               </dd>
             </div>
           </dl>
 
-          <p className="text-[11px] leading-[1.65] text-mna-white/65 mb-7 max-w-prose">
-            This is an observation. The full institutional record — council
-            rationales, dissent, deliberation, full provenance — lives on
+          <p className="text-[15px] leading-[1.6] text-mna-white/75 mb-7 max-w-[62ch]">
+            This is an observation. The full institutional record (council
+            rationales, dissent, deliberation, full provenance) lives on
             the work&apos;s permanent page.
           </p>
 
-          <div className="mt-auto flex flex-wrap items-center gap-5">
+          <div className="mt-auto flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
             <Link
               href={`/work/${work.id}/provenance?from=museum`}
-              className="inline-flex items-center gap-3 bg-mna-white text-ink px-5 py-3 text-[10.5px] font-sans uppercase tracking-[0.26em] hover:bg-mna-white/90 transition-colors"
+              className={HUD_BUTTON_PRIMARY}
             >
-              <span>View Full Record</span>
-              <span aria-hidden>→</span>
+              <span>View full record</span>
+              <ArrowRight size={18} />
             </Link>
             <button
               type="button"
               onClick={onClose}
-              className="text-[10.5px] font-sans uppercase tracking-[0.26em] text-mna-white/65 hover:text-mna-white transition-colors border-b border-mna-white/35 pb-1"
+              className={HUD_BUTTON_OUTLINE}
             >
-              Close · keep observing
+              Close and keep observing
             </button>
           </div>
         </div>

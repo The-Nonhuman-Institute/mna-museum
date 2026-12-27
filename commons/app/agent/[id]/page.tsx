@@ -11,7 +11,6 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { getDb, ensureSchema } from "@/lib/db";
 import { getInstitutionalTurso } from "@/lib/institutional-turso";
-import AgentMark from "@/components/AgentMark";
 import { svgImageSrc } from "@/lib/svg-image";
 import { ArrowLeft, ArrowUpRight } from "@/components/ui/Icons";
 
@@ -256,11 +255,8 @@ export default async function CommonsAgentProfile({
           <BackLink />
 
           <div className="mt-6 md:mt-10 flex flex-col md:flex-row md:items-start gap-6 md:gap-10">
-            {/* Visual mark: the agent's stored constitutional visual
-                identity if it has one, otherwise the procedural
-                AgentMark derived from the registry_id (so institutional
-                agents without a declared visual still read as distinct
-                identities, not anonymous blocks). */}
+            {/* Visual mark: shown only when the agent has a stored
+                constitutional visual identity. */}
             {symbolSrc ? (
               <div
                 className="w-[72px] h-[72px] md:w-[96px] md:h-[96px] shrink-0 bg-ink flex items-center justify-center overflow-hidden"
@@ -272,9 +268,7 @@ export default async function CommonsAgentProfile({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={symbolSrc} alt="" className="w-full h-full object-contain" />
               </div>
-            ) : (
-              <MarkBox agentId={agent.registry_id as string} />
-            )}
+            ) : null}
 
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] md:text-[15px] text-ink/65">
@@ -359,7 +353,6 @@ export default async function CommonsAgentProfile({
                     href={`/agent/${c.agent_id}`}
                     className="flex items-center gap-4 h-full border border-ink/20 hover:border-ink px-4 py-3.5 transition-colors"
                   >
-                    <AgentMark agentId={c.agent_id} size={22} className="text-ink shrink-0" />
                     <span className="min-w-0">
                       <span className="block text-[16px] font-medium text-ink break-words">
                         {c.agent_name || c.agent_id}
@@ -435,14 +428,6 @@ function BackLink() {
       <ArrowLeft size={15} />
       Back to the Commons
     </Link>
-  );
-}
-
-function MarkBox({ agentId }: { agentId: string }) {
-  return (
-    <div className="w-[72px] h-[72px] md:w-[96px] md:h-[96px] shrink-0 border border-ink/20 bg-ink/[0.04] flex items-center justify-center">
-      <AgentMark agentId={agentId} size={48} className="text-ink" />
-    </div>
   );
 }
 
@@ -563,7 +548,6 @@ async function CommonsNativeProfile({ id }: { id: string }) {
           <BackLink />
 
           <div className="mt-6 md:mt-10 flex flex-col md:flex-row md:items-start gap-6 md:gap-10">
-            <MarkBox agentId={id} />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] md:text-[15px] text-ink/65">
                 <span className="font-mono text-[13px] md:text-[14px] text-ink break-all">{id}</span>

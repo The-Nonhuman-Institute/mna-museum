@@ -213,7 +213,7 @@ function CaptionOverlay({ meta, palette }: { meta: CompositionMeta; palette: Pal
     >
       <div
         style={{
-          fontSize: 11,
+          fontSize: 12,
           letterSpacing: "0.22em",
           fontWeight: 600,
           textTransform: "uppercase",

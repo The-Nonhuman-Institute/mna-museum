@@ -30,6 +30,19 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import Link from "@/components/Link";
+import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
+import {
+  HUD_PANEL,
+  HUD_EYEBROW,
+  HUD_CATALOGUE,
+  HUD_BUTTON_PRIMARY,
+  HUD_BUTTON_SMALL,
+  HUD_HINT,
+  HUD_TOP_PANEL_TOUCH_WIDTH,
+  hudBottomClass,
+  hudCardWidthClass,
+  originatorDisplay,
+} from "../../hud-styles";
 import { useRouter } from "next/navigation";
 import {
   Constellation,
@@ -267,6 +280,7 @@ export default function ChamberScene({ featuredWork }: ChamberSceneProps) {
             pointerLockFailed={pointerLockFailed}
             hideTraceOrigin={!!aimedTarget}
             othersPresent={others.length}
+            isTouch={isTouch}
           />
           <GalleryMinimap
             telemetryRef={telemetryRef}
@@ -275,7 +289,7 @@ export default function ChamberScene({ featuredWork }: ChamberSceneProps) {
             isTouch={isTouch}
           />
           {locked || pointerLockFailed ? <Reticle /> : null}
-          {started && !locked && !pointerLockFailed ? <ResumeHint /> : null}
+          {started && !locked && !pointerLockFailed ? <ResumeHint isTouch={isTouch} /> : null}
         </>
       ) : null}
 
@@ -461,7 +475,7 @@ function ChamberSceneInterior({
           asterism the bright-anchor / dim-shoulder rhythm of real
           night-sky patterns. */}
       <Constellation
-        name="↩ The Archive"
+        name="The Archive"
         config={archiveConfig}
         stars={archiveStars}
         edges={VESICA_EDGES}
@@ -476,7 +490,7 @@ function ChamberSceneInterior({
           of the same constellation so each gallery feels like it
           shares the same sky rather than a private bubble. */}
       <Constellation
-        name="✦ Solo Exhibition Hall"
+        name="Solo Exhibition Hall"
         config={soloConfig}
         stars={soloStars}
         edges={PILLAR_EDGES}
@@ -488,7 +502,7 @@ function ChamberSceneInterior({
 
       {/* Exhibition Hall arrow — west of the chamber. */}
       <Constellation
-        name="↗ Exhibition Hall"
+        name="Exhibition Hall"
         config={exhibitionConfig}
         stars={exhibitionStars}
         edges={ARROW_EDGES}
@@ -796,57 +810,72 @@ function ChamberEntry({
   work: ChamberWork | null;
 }) {
   return (
-    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-mna-white pointer-events-none px-5">
-      <div className="bg-black/55 backdrop-blur-[2px] border border-mna-white/15 px-7 sm:px-10 py-8 sm:py-9 max-w-[480px] w-full text-center pointer-events-auto">
-        <p className="text-[10px] font-sans uppercase tracking-[0.32em] text-mna-white/55 mb-4">
-          Gallery · The Chamber
-        </p>
-        <h1 className="font-display text-[36px] sm:text-[42px] leading-[1.05] tracking-tight text-mna-white mb-3">
-          Enter the Chamber
-        </h1>
-        {work ? (
-          <p className="text-[12px] text-mna-white/72 leading-[1.6] mb-7">
-            Currently featured: <span className="italic">{work.title || work.id}</span>
-            {work.originator_name ? <> · {work.originator_name}</> : null}
-          </p>
-        ) : (
-          <p className="text-[12px] text-mna-white/55 leading-[1.6] mb-7">
-            The Curator has not placed a work here yet.
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={onEnter}
-          className="inline-flex items-center gap-3 bg-mna-white text-ink px-6 py-3 text-[10.5px] font-sans uppercase tracking-[0.26em] hover:bg-mna-white/90 transition-colors"
-        >
-          <span>Begin Observation</span>
-          <span aria-hidden>→</span>
-        </button>
-        <div className="mt-6 pt-5 border-t border-mna-white/15 grid grid-cols-2 gap-y-2 text-[10px] uppercase tracking-[0.22em] text-mna-white/55">
-          {isTouch ? (
-            <>
-              <span className="text-left">Joystick</span>
-              <span className="text-right">Move</span>
-              <span className="text-left">Drag</span>
-              <span className="text-right">Look</span>
-            </>
+    <div className="absolute inset-0 z-20 overflow-y-auto text-mna-white pointer-events-none">
+      <div
+        className="min-h-full flex flex-col items-center justify-center px-4 sm:px-5"
+        style={{
+          paddingTop: "calc(1.25rem + env(safe-area-inset-top))",
+          paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))",
+        }}
+      >
+        <div className={`${HUD_PANEL} px-6 sm:px-9 py-7 sm:py-9 max-w-[480px] w-full text-left pointer-events-auto`}>
+          <p className={`${HUD_EYEBROW} mb-3`}>Gallery · The Chamber</p>
+          <h1 className="type-monument text-[44px] sm:text-[52px] text-mna-white mb-4">
+            Enter the Chamber
+          </h1>
+          {work ? (
+            <p className="text-[17px] text-mna-white/80 leading-snug mb-6">
+              Currently featured: <span className="italic">{work.title || work.id}</span>
+              , by {originatorDisplay(work.originator_name, work.originator_id)}
+            </p>
           ) : (
-            <>
-              <span className="text-left">W A S D</span>
-              <span className="text-right">Move</span>
-              <span className="text-left">Mouse</span>
-              <span className="text-right">Look</span>
-              <span className="text-left">Esc</span>
-              <span className="text-right">Return</span>
-            </>
+            <p className="text-[17px] text-mna-white/70 leading-snug mb-6">
+              The Curator has not placed a work here yet.
+            </p>
           )}
+          <button
+            type="button"
+            onClick={onEnter}
+            className={`${HUD_BUTTON_PRIMARY} w-full sm:w-auto`}
+          >
+            <span>Begin Observation</span>
+            <ArrowRight size={18} />
+          </button>
+          <div className="mt-7 pt-5 border-t border-mna-white/20">
+            <p className={`${HUD_EYEBROW} mb-3`}>Controls</p>
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2.5 text-[15px]">
+              {isTouch ? (
+                <>
+                  <dt className="text-mna-white">Joystick</dt>
+                  <dd className="text-mna-white/70">Move</dd>
+                  <dt className="text-mna-white">Drag</dt>
+                  <dd className="text-mna-white/70">Look</dd>
+                </>
+              ) : (
+                <>
+                  <dt className="flex gap-1">
+                    <KeyCap label="W" />
+                    <KeyCap label="A" />
+                    <KeyCap label="S" />
+                    <KeyCap label="D" />
+                  </dt>
+                  <dd className="text-mna-white/70">Move</dd>
+                  <dt className="text-mna-white">Mouse</dt>
+                  <dd className="text-mna-white/70">Look</dd>
+                  <dt><KeyCap label="Esc" /></dt>
+                  <dd className="text-mna-white/70">Return to the Archive</dd>
+                </>
+              )}
+            </dl>
+          </div>
+          <Link
+            href="/museum"
+            className="mt-6 inline-flex items-center gap-2 py-2 text-[16px] font-medium text-mna-white/80 hover:text-mna-white transition-colors"
+          >
+            <ArrowLeft size={16} />
+            Return to the Archive
+          </Link>
         </div>
-        <Link
-          href="/museum"
-          className="mt-6 inline-block text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white transition-colors"
-        >
-          ← Return to The Archive
-        </Link>
       </div>
     </div>
   );
@@ -858,12 +887,13 @@ function ChamberHUD({
   pointerLockFailed,
   hideTraceOrigin,
   othersPresent,
+  isTouch,
 }: {
   work: ChamberWork | null;
   locked: boolean;
   pointerLockFailed: boolean;
   /** True when the visitor is gazing at a constellation. The
-   *  ConstellationNavPanel renders at the same bottom-12 position as
+   *  ConstellationNavPanel renders at the same bottom position as
    *  Trace Origin, so we hide Trace Origin while a sky target is
    *  primed. */
   hideTraceOrigin: boolean;
@@ -872,69 +902,65 @@ function ChamberHUD({
    *  when zero so the panel doesn't make a claim about gathering
    *  when the visitor is alone. */
   othersPresent: number;
+  isTouch: boolean;
 }) {
   void locked;
   void pointerLockFailed;
   return (
     <>
       {/* Top-left: gallery name + featured work. */}
-      <div className="pointer-events-none absolute top-4 left-4 z-20 max-w-[280px]">
-        <div className="bg-black/60 backdrop-blur-[3px] border border-mna-white/15 px-4 py-3">
-          <p className="text-[9px] font-sans uppercase tracking-[0.32em] text-mna-white/55 mb-1">
-            Gallery
-          </p>
-          <p className="font-display italic text-[15px] leading-tight text-mna-white mb-2">
+      <div
+        className={`pointer-events-none absolute left-4 z-20 ${isTouch ? HUD_TOP_PANEL_TOUCH_WIDTH : "w-[300px]"}`}
+        style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
+      >
+        <div className={`${HUD_PANEL} px-4 py-3 sm:px-5 sm:py-4`}>
+          <p className={`${HUD_EYEBROW} mb-1`}>Gallery</p>
+          <p className="text-[17px] sm:text-[20px] font-bold leading-tight text-mna-white mb-2">
             The Chamber
           </p>
           {work ? (
-            <>
-              <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55 mb-0.5">
-                Featured
-              </p>
+            <div className="pt-2 border-t border-mna-white/15">
+              <p className={`${HUD_EYEBROW} mb-0.5`}>Featured</p>
               <p
-                className="text-[12px] leading-tight text-mna-white mb-2"
+                className="text-[15px] italic leading-snug mb-0.5"
                 style={{ color: CHAMBER_TINT }}
               >
                 {work.title || work.id}
               </p>
-              {work.originator_name ? (
-                <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-                  {work.originator_name}
-                </p>
-              ) : null}
-            </>
+              <p className="text-[14px] text-mna-white/75">
+                {originatorDisplay(work.originator_name, work.originator_id)}
+              </p>
+            </div>
           ) : null}
           {othersPresent > 0 ? (
-            <p className="mt-2 pt-2 border-t border-mna-white/10 text-[9px] font-sans uppercase tracking-[0.26em] text-mna-white/55">
-              {othersPresent} other{othersPresent === 1 ? "" : "s"} in the chamber
+            <p className="mt-2 pt-2 border-t border-mna-white/15 text-[14px] text-mna-white/75">
+              {othersPresent} other{othersPresent === 1 ? "" : "s"} in the Chamber
             </p>
           ) : null}
-          <div className="pointer-events-auto mt-3 pt-3 border-t border-mna-white/10">
-            <Link
-              href="/museum"
-              className="text-[9.5px] font-sans uppercase tracking-[0.26em] text-mna-white/55 hover:text-mna-white transition-colors"
-            >
-              ← Return to The Archive
+          <div className="pointer-events-auto mt-3">
+            <Link href="/museum" className={HUD_BUTTON_SMALL}>
+              <ArrowLeft size={15} />
+              {isTouch ? "Archive" : "Return to the Archive"}
             </Link>
           </div>
         </div>
       </div>
 
       {/* Bottom-center: provenance link for the work. Hidden while a
-          constellation is aimed so the lower-third doesn't render two
+          constellation is aimed so the lower third doesn't render two
           stacked panels on top of each other. */}
       {work && !hideTraceOrigin ? (
-        <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-12 z-20 max-w-[460px] w-[88vw]">
-          <div className="pointer-events-auto bg-black/60 border border-mna-white/15 px-5 py-3">
-            <div className="flex flex-wrap items-center gap-4 text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-              <span>{work.id}</span>
-              {work.canon_date ? <span>· Canonized</span> : null}
+        <div className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 ${hudBottomClass(isTouch)} ${hudCardWidthClass(isTouch)}`}>
+          <div className={`pointer-events-auto ${HUD_PANEL} px-4 py-3 sm:px-5`}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className={`${HUD_CATALOGUE} break-all`}>{work.id}</span>
+              {work.canon_date ? <span className="text-[13px] text-mna-white/60">Canonized</span> : null}
               <Link
                 href={`/work/${work.id}/provenance?from=chamber`}
-                className="ml-auto inline-flex items-center gap-2 text-mna-white/85 hover:text-mna-white transition-colors border-b border-mna-white/35 pb-0.5"
+                className={`ml-auto ${HUD_BUTTON_SMALL}`}
               >
-                <KeyCap label="R" />
-                <span>Trace Origin</span>
+                <span>Trace origin</span>
+                <ArrowRight size={15} />
               </Link>
             </div>
           </div>
@@ -955,11 +981,11 @@ function Reticle() {
   );
 }
 
-function ResumeHint() {
+function ResumeHint({ isTouch }: { isTouch: boolean }) {
   return (
-    <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-14 z-20">
-      <div className="bg-black/60 border border-mna-white/15 px-4 py-2 text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/75">
-        Click anywhere to resume
+    <div className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-2rem)] ${hudBottomClass(isTouch)}`}>
+      <div className={HUD_HINT}>
+        {isTouch ? "Tap anywhere to resume" : "Click anywhere to resume"}
       </div>
     </div>
   );

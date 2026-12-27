@@ -103,10 +103,10 @@ export default async function AgentConstitutionPage({
           : null,
       }}
       backHref={`/agent/${agent.registryId}`}
-      backLabel="Back to Agent Profile"
+      backLabel="Agent profile"
       pdfHref={`/agents/${agent.registryId}.pdf`}
       indexHref="/agents"
-      indexLabel="View All Agents"
+      indexLabel="All agents"
     />
   );
 }

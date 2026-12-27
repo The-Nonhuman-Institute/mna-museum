@@ -1,3 +1,4 @@
+import { agentInk } from "@/components/agentInk";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/components/Link";
@@ -66,7 +67,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
         </div>
         <h1 className="mt-5 max-w-[24ch] text-[36px] md:text-[56px] lg:text-[64px] leading-[1.0] tracking-[-0.035em] font-bold italic break-words">{p.title}</h1>
         <p className="mt-6 text-[16px] md:text-[17px] leading-relaxed text-ink/70 max-w-[70ch] break-words">
-          <span className="inline-block w-2 h-2 rounded-full mr-2 align-[1px]" style={{ background: who[p.proposer_id]?.color }} />
+          <span className="inline-block w-2 h-2 rounded-full mr-2 align-[1px]" style={{ background: agentInk(who[p.proposer_id]?.color) }} />
           Filed by {who[p.proposer_id]?.name ?? p.proposer_id} (<span className="type-catalogue !text-[13px]">{p.proposer_id}</span>) through {p.model}
           {p.docket_ref ? <> · from the docket, {p.docket_ref}</> : null}
           {" · "}<Link href={`/post/${p.post_id}`} className={linkCls}>on the Commons</Link>
@@ -185,7 +186,7 @@ function PositionItem({ x, who, needsReply, reply, note }: {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[14px] text-ink/60">
         <Chip className={st.chip}>{st.label}</Chip>
         <span className="flex items-center gap-1.5 font-medium text-ink/90">
-          <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: who[x.agent_id]?.color }} />
+          <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: agentInk(who[x.agent_id]?.color) }} />
           {who[x.agent_id]?.name ?? x.agent_id}
         </span>
         <span className="break-words min-w-0">through {x.model} ({modelFamily(x.model)})</span>

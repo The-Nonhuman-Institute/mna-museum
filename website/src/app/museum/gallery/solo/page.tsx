@@ -13,6 +13,7 @@ import dynamic from "next/dynamic";
 import { getActiveSoloExhibition } from "@/lib/museum-installations";
 import { getWork } from "@/lib/collection";
 import { getAgent } from "@/lib/agents";
+import { originatorDisplay } from "../../hud-styles";
 
 export const metadata: Metadata = {
   title: "Solo Exhibition Hall — Museum of Nonhuman Art",
@@ -62,7 +63,9 @@ export default async function Page() {
   return (
     <SoloScene
       originatorId={solo?.originatorId ?? null}
-      originatorName={agent?.designation ?? solo?.originatorId ?? null}
+      originatorName={
+        solo ? originatorDisplay(agent?.designation, solo.originatorId) : null
+      }
       exhibitionTitle={solo?.title ?? null}
       works={works}
     />

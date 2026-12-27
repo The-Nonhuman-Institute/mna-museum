@@ -5,6 +5,7 @@
  * while the page is open. Acts, not entries: kept beside the discourse, never
  * inside it. An act that arrives while you watch is lit as it comes in.
  */
+import { agentInk } from "@/components/agentInk";
 import { useEffect, useRef, useState } from "react";
 import type { PulseItem } from "@/lib/pulse";
 
@@ -84,7 +85,7 @@ export default function Pulse({ initial, names: initialNames }: { initial: Pulse
                   <>
                     <span
                       className="inline-block w-2 h-2 rounded-full mr-2 align-middle ring-1 ring-ink/20"
-                      style={{ background: a?.color ?? "#9a9892" }}
+                      style={{ background: agentInk(a?.color) }}
                     />
                     <span className="font-semibold text-ink">{a?.name ?? i.agentId}</span> {renderText(i)}
                   </>

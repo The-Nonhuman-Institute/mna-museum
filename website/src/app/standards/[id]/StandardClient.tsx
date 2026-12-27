@@ -1,9 +1,24 @@
 "use client";
 
+/**
+ * One institutional document, set for reading. Used by /standards/[id] and
+ * by /agent/[id]/constitution (which passes its own back, index and PDF
+ * links).
+ *
+ * Layout follows the redesign and reads on a phone first:
+ *   - Back link, kind and id, the title (italic), the subtitle, the
+ *     document's details, then Download PDF and Cite
+ *   - Sticky solid tabs when the document is grouped into parts
+ *   - The text in one reading column; on wide screens a contents list sits
+ *     beside it (on phones it folds into a Contents panel above the text)
+ *   - Previous / next part or document
+ */
+
 import Link from "@/components/Link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import MNAGlyph, { type GlyphFamily } from "@/components/MNAGlyph";
 import CiteButton from "@/components/CiteButton";
+import { ArrowLeft, ArrowRight, ChevronDown } from "@/components/ui/Icons";
 
 /* ─── Props from server ────────────────────────────────────────────────── */
 
@@ -64,21 +79,23 @@ export default function StandardClient({
   tabs,
   siblings,
   backHref = "/standards",
-  backLabel = "Back to Institution",
+  backLabel = "All standards",
   pdfHref,
   indexHref = "/standards",
-  indexLabel = "View All Standards",
+  indexLabel = "All standards",
 }: StandardClientProps) {
   const resolvedPdfHref = pdfHref ?? `/standards/${meta.id}.pdf`;
+  const isConstitution = backHref.startsWith("/agent");
   const [activeTab, setActiveTab] = useState(0);
   const [activeSection, setActiveSection] = useState<string>("");
+  const [tocOpen, setTocOpen] = useState(false);
   const sectionRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const bodyRef = useRef<HTMLDivElement>(null);
 
-  const currentTab = tabs[activeTab];
-  const currentSections = currentTab?.sections ?? [];
+  const currentSections = useMemo(() => tabs[activeTab]?.sections ?? [], [tabs, activeTab]);
 
-  /* Cross-tab navigation helpers — clicking a section in the on-page TOC
-     of a section that lives in a different tab should switch tabs. */
+  /* Cross-tab navigation: choosing a section that lives in another tab
+     switches tabs first. */
   const sectionToTabIndex = useMemo(() => {
     const map = new Map<string, number>();
     tabs.forEach((tab, i) => {
@@ -87,201 +104,235 @@ export default function StandardClient({
     return map;
   }, [tabs]);
 
-  /* Scroll-spy: observe the currently rendered sections and highlight the
-     closest one as the user scrolls. */
+  /* Scroll-spy: mark the section being read in the contents list. */
   useEffect(() => {
     if (!currentSections.length) return;
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
           .filter((e) => e.isIntersecting)
-          .sort(
-            (a, b) =>
-              a.boundingClientRect.top - b.boundingClientRect.top
-          );
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible[0]) {
           const id = visible[0].target.getAttribute("data-slug") || "";
           if (id) setActiveSection(id);
         }
       },
-      { rootMargin: "-30% 0px -60% 0px", threshold: 0 }
+      { rootMargin: "-30% 0px -60% 0px", threshold: 0 },
     );
     sectionRefs.current.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [currentSections, activeTab]);
 
-  /* Reset active section when tab switches, and scroll to top of section
-     content. */
   useEffect(() => {
     if (currentSections[0]) setActiveSection(currentSections[0].slug);
   }, [activeTab, currentSections]);
 
-  return (
-    <article className="min-h-svh">
-      {/* ───── Hero (dark) ───── */}
-      <header className="relative bg-ink text-mna-white border-b border-mna-white/10 overflow-hidden">
-        {/* Vertical rail caption on the right edge */}
-        <div
-          className="hidden lg:flex absolute top-1/2 -translate-y-1/2 right-4 xl:right-6 items-center pointer-events-none"
-          style={{ writingMode: "vertical-rl" }}
-        >
-          <span className="text-[10px] tracking-[0.4em] uppercase text-mna-white/45 font-sans whitespace-nowrap">
-            The observer is human.
-          </span>
-        </div>
+  /* Switching parts from below the fold brings the reader back to the top
+     of the text. */
+  function goToTab(i: number) {
+    setActiveTab(i);
+    const el = bodyRef.current;
+    if (el && el.getBoundingClientRect().top < 0) {
+      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+    }
+  }
 
-        <div className="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 pt-8 pb-14 md:pb-20">
-          {/* Back link */}
-          <Link
-            href={backHref}
-            className="inline-flex items-center gap-2 text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/55 hover:text-mna-white transition-colors mb-12 md:mb-16"
-          >
-            <span aria-hidden>←</span>
-            <span>{backLabel}</span>
-          </Link>
+  function goToSection(e: React.MouseEvent, slug: string) {
+    setTocOpen(false);
+    const target = sectionToTabIndex.get(slug) ?? 0;
+    if (target !== activeTab) {
+      e.preventDefault();
+      setActiveTab(target);
+      setTimeout(() => {
+        document.getElementById(slug)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  }
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            {/* Left: title + subtitle + meta table */}
-            <div className="lg:col-span-7 min-w-0">
-              <div className="inline-flex items-center gap-2 text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/65 mb-6">
-                <span>{meta.classification}</span>
-                <span className="inline-block w-[5px] h-[5px] rounded-full bg-mna-white" />
-              </div>
-              <h1 className="font-display font-light leading-[1.05] tracking-tight text-[40px] md:text-[56px] lg:text-[64px] mb-6">
-                {meta.id}:
-                <br />
-                {meta.title}
-              </h1>
-              <p className="text-[14px] md:text-[15px] leading-[1.7] text-mna-white/70 max-w-xl mb-12">
-                {subtitle}
-              </p>
+  const dateLabel = fields.ratified ? "Ratified" : fields.prepared ? "Prepared" : null;
+  const dateValue = fields.ratified ?? fields.prepared;
 
-              <dl className="grid grid-cols-[max-content_1fr] gap-x-10 gap-y-3 text-[12px] font-sans">
-                <MetaRow label="Document Type" value={inferDocumentType(meta.classification)} />
-                <MetaRow label="Classification" value={fields.classification} />
-                <MetaRow label="Version" value={fields.version} />
-                {fields.ratified ? (
-                  <MetaRow label="Ratified" value={fields.ratified} />
-                ) : fields.prepared ? (
-                  <MetaRow label="Prepared" value={fields.prepared} />
-                ) : null}
-                {fields.supersedes ? (
-                  <MetaRow label="Supercedes" value={fields.supersedes} />
-                ) : null}
-                {fields.subordinateTo ? (
-                  <MetaRow label="Subordinate to" value={fields.subordinateTo} />
-                ) : null}
-              </dl>
-            </div>
+  const details: { label: string; value: React.ReactNode }[] = [
+    { label: "Document", value: <span className="type-catalogue !text-[13px] break-all">{fields.documentReference || meta.id}</span> },
+    { label: "Kind", value: inferDocumentType(meta.classification) },
+    { label: "Classification", value: fields.classification },
+    { label: "Version", value: <span className="type-catalogue !text-[13px]">{fields.version}</span> },
+  ];
+  if (dateLabel && dateValue) details.push({ label: dateLabel, value: dateValue });
+  if (fields.supersedes) details.push({ label: "Supersedes", value: fields.supersedes });
+  if (fields.subordinateTo) details.push({ label: "Subordinate to", value: fields.subordinateTo });
 
-            {/* Right: blueprint hero */}
-            <div className="lg:col-span-5 relative w-full aspect-square max-w-[480px] lg:max-w-none lg:ml-auto">
-              <BlueprintHero family={meta.glyphFamily} seed={meta.glyphSeed ?? meta.id} />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* ───── Tabs + download (sticky) ───── */}
-      <div className="bg-warm-paper text-ink border-b border-ink/10 sticky top-[72px] z-20">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 py-4 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-7 overflow-x-auto no-scrollbar min-w-0">
-            {tabs.map((tab, i) => (
-              <button
-                key={tab.label}
-                type="button"
-                onClick={() => setActiveTab(i)}
-                aria-pressed={activeTab === i}
-                className={`relative text-[10px] font-sans uppercase tracking-[0.24em] whitespace-nowrap pb-2 transition-colors ${
-                  activeTab === i
-                    ? "text-ink"
-                    : "text-ink/50 hover:text-ink/80"
+  const contents = (
+    <ol className="border-t border-ink/20">
+      {tabs.flatMap((tab, ti) =>
+        tab.sections.map((s) => {
+          const isActive = s.slug === activeSection;
+          return (
+            <li key={s.slug} className="border-b border-ink/10">
+              <a
+                href={`#${s.slug}`}
+                onClick={(e) => goToSection(e, s.slug)}
+                aria-current={isActive ? "location" : undefined}
+                className={`flex gap-3 px-3 py-2.5 text-[15px] leading-[1.35] transition-colors ${
+                  isActive
+                    ? "bg-ink text-bone"
+                    : ti === activeTab
+                      ? "text-ink/80 hover:bg-ink/[0.06]"
+                      : "text-ink/55 hover:text-ink hover:bg-ink/[0.06]"
                 }`}
               >
-                {tab.label}
-                {activeTab === i ? (
-                  <span
-                    aria-hidden
-                    className="absolute left-0 right-0 -bottom-[1px] h-[1.5px] bg-ink"
-                  />
-                ) : null}
-              </button>
-            ))}
-          </div>
-          <div className="shrink-0 flex items-center gap-5">
-            <CiteButton
-              title={`${meta.id}: ${meta.title}`}
-              documentId={meta.id}
-              version={fields.version}
-              year={(fields.ratified ?? fields.prepared ?? "").match(/\d{4}/)?.[0]}
-              url={`https://mnamuseum.org${backHref.startsWith("/agent") ? `/agent/${meta.id}/constitution` : `/standards/${meta.id}`}`}
-              documentType={fields.classification}
-              tone="light"
-            />
-            <a
-              href={resolvedPdfHref}
-              className="inline-flex items-center justify-center gap-3 bg-ink text-mna-white text-[10px] font-sans uppercase tracking-[0.26em] px-5 py-3 hover:bg-ink/85 transition-colors"
-            >
-              <span>Download {backHref.startsWith("/agent") ? "Constitution" : "Standard"}</span>
-              <span aria-hidden>↓</span>
-            </a>
-          </div>
-        </div>
-      </div>
+                <span className={`type-catalogue !text-[13px] shrink-0 min-w-[2.5em] ${isActive ? "text-bone/70" : "text-ink/45"}`}>
+                  {s.num}
+                </span>
+                <span className="min-w-0 break-words">{s.title}</span>
+              </a>
+            </li>
+          );
+        }),
+      )}
+    </ol>
+  );
 
-      {/* ───── Body (light) — sidebar + content ───── */}
-      <div className="bg-warm-paper text-ink">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 py-12 md:py-16 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-12 lg:gap-16">
-          {/* Sticky TOC */}
-          <aside className="lg:sticky lg:top-[152px] lg:self-start lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto pr-1">
-            <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-5">
-              On This Page
+  return (
+    <article className="min-h-svh bg-bone text-ink">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-10 pb-8 md:pb-12">
+        <Link href={backHref} className="-ml-1 inline-flex items-center gap-2 px-1 py-2 text-[16px] font-medium hover:opacity-70">
+          <ArrowLeft size={15} />
+          {backLabel}
+        </Link>
+
+        <div className="mt-6 md:mt-10 border-b border-ink/20 pb-8 md:pb-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          <div className="lg:col-span-8 min-w-0">
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="type-eyebrow text-ink/80">{meta.classification}</span>
+              <span className="text-ink/30">/</span>
+              <span className="type-catalogue !text-[13px] text-ink/60 break-all">{meta.id}</span>
             </p>
-            <nav className="border-l border-ink/15">
-              {tabs.flatMap((tab, ti) =>
-                tab.sections.map((s) => {
-                  const isActive = s.slug === activeSection;
-                  const inCurrentTab = ti === activeTab;
-                  return (
-                    <a
-                      key={s.slug}
-                      href={`#${s.slug}`}
-                      onClick={(e) => {
-                        if (!inCurrentTab) {
-                          e.preventDefault();
-                          const targetTab = sectionToTabIndex.get(s.slug) ?? 0;
-                          setActiveTab(targetTab);
-                          setTimeout(() => {
-                            const el = document.getElementById(s.slug);
-                            el?.scrollIntoView({ behavior: "smooth", block: "start" });
-                          }, 60);
-                        }
-                      }}
-                      className={`block pl-4 pr-2 py-2 text-[13px] leading-[1.4] -ml-px border-l transition-colors ${
-                        isActive
-                          ? "border-ink text-ink font-medium bg-ink/[0.04]"
-                          : inCurrentTab
-                            ? "border-transparent text-ink/65 hover:text-ink"
-                            : "border-transparent text-ink/40 hover:text-ink/70"
-                      }`}
-                    >
-                      {s.num}. {s.title}
-                    </a>
-                  );
-                })
-              )}
-            </nav>
+            <h1 className="mt-5 max-w-[22ch] text-[38px] md:text-[60px] lg:text-[72px] leading-[1.0] tracking-[-0.035em] font-bold italic break-words">
+              {meta.title}
+            </h1>
+            {subtitle ? (
+              <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">{subtitle}</p>
+            ) : null}
+            <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[17px] md:text-[19px]">
+              <span className="whitespace-nowrap">Version {fields.version}</span>
+              {dateLabel && dateValue ? (
+                <>
+                  <span className="text-ink/30">/</span>
+                  <span className="whitespace-nowrap">
+                    {dateLabel.toLowerCase()} {dateValue}
+                  </span>
+                </>
+              ) : null}
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">
+                {sectionCount(tabs)} {sectionCount(tabs) === 1 ? "section" : "sections"}
+              </span>
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <a
+                href={resolvedPdfHref}
+                className="inline-flex items-center gap-3 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-graphite transition-colors"
+              >
+                Download PDF
+              </a>
+              {/* The cite popover opens leftward from its wrapper's right edge; a
+                  stretched wrapper keeps it on screen at 375px. */}
+              <div className="flex-1 min-w-[140px] max-w-[260px] [&>div]:!block">
+                <CiteButton
+                  title={`${meta.id}: ${meta.title}`}
+                  documentId={meta.id}
+                  version={fields.version}
+                  year={(fields.ratified ?? fields.prepared ?? "").match(/\d{4}/)?.[0]}
+                  url={`https://mnamuseum.org${isConstitution ? `/agent/${meta.id}/constitution` : `/standards/${meta.id}`}`}
+                  documentType={fields.classification}
+                  tone="light"
+                  className="!text-[17px] !font-semibold !no-underline !text-ink border border-ink/40 px-6 py-4 hover:bg-ink/[0.06]"
+                />
+              </div>
+            </div>
+          </div>
+
+          <aside className="lg:col-span-4 min-w-0 space-y-8">
+            <div className="hidden md:block w-full max-w-[280px] lg:max-w-[320px] aspect-square text-ink">
+              <BlueprintHero family={meta.glyphFamily} seed={meta.glyphSeed ?? meta.id} />
+            </div>
+            <div>
+              <h2 className="type-eyebrow text-ink/80">Details</h2>
+              <dl className="mt-4 border-t border-ink/20">
+                {details.map((r) => (
+                  <div key={r.label} className="flex items-baseline justify-between gap-4 border-b border-ink/15 py-3">
+                    <dt className="text-[15px] text-ink/60 shrink-0">{r.label}</dt>
+                    <dd className="text-[15px] text-right min-w-0 break-words">{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      {/* ── Parts (sticky) ──────────────────────────────────────────────── */}
+      {tabs.length > 1 ? (
+        <div className="sticky top-[64px] md:top-[76px] z-30 bg-bone border-y border-ink/20">
+          <nav
+            aria-label="Parts of this document"
+            className="max-w-[1440px] mx-auto px-5 md:px-10 flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {tabs.map((tab, i) => {
+              const on = activeTab === i;
+              return (
+                <button
+                  key={tab.label}
+                  type="button"
+                  onClick={() => goToTab(i)}
+                  aria-pressed={on}
+                  className={`shrink-0 whitespace-nowrap px-4 py-3.5 text-[16px] font-medium transition-colors ${
+                    on ? "bg-ink text-bone" : "text-ink/75 hover:text-ink hover:bg-ink/[0.06]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      ) : null}
+
+      {/* ── The text ────────────────────────────────────────────────────── */}
+      <div ref={bodyRef} className="scroll-mt-[120px] md:scroll-mt-[136px]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-8 md:pt-12 pb-16 md:pb-24 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-10 lg:gap-16">
+          {/* Contents on wide screens */}
+          <aside className="hidden lg:block lg:order-2 lg:sticky lg:top-[156px] lg:self-start lg:max-h-[calc(100dvh-180px)] lg:overflow-y-auto">
+            <h2 className="type-eyebrow text-ink/80 mb-4">Contents</h2>
+            {contents}
             <Link
               href={indexHref}
-              className="mt-8 inline-flex items-center justify-between gap-3 w-full border border-ink/20 hover:border-ink/50 py-3 px-4 text-[10px] font-sans uppercase tracking-[0.26em] text-ink transition-colors"
+              className="mt-8 inline-flex items-center gap-3 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors"
             >
-              <span>{indexLabel}</span>
-              <span aria-hidden>→</span>
+              {indexLabel}
+              <ArrowRight size={15} />
             </Link>
           </aside>
 
-          {/* Content */}
-          <main className="min-w-0">
+          <main className="min-w-0 lg:order-1">
+            {/* Contents on phones and tablets */}
+            <div className="lg:hidden mb-10 border border-ink/20">
+              <button
+                type="button"
+                onClick={() => setTocOpen((o) => !o)}
+                aria-expanded={tocOpen}
+                className={`w-full flex items-center justify-between gap-4 px-5 py-4 text-[17px] font-semibold transition-colors ${
+                  tocOpen ? "bg-ink text-bone" : "hover:bg-ink/[0.06]"
+                }`}
+              >
+                Contents
+                <ChevronDown size={16} className={`transition-transform ${tocOpen ? "rotate-180" : ""}`} />
+              </button>
+              {tocOpen ? <div className="p-3">{contents}</div> : null}
+            </div>
+
             {currentSections.map((s) => (
               <section
                 key={s.slug}
@@ -291,97 +342,91 @@ export default function StandardClient({
                   if (el) sectionRefs.current.set(s.slug, el);
                   else sectionRefs.current.delete(s.slug);
                 }}
-                className="scroll-mt-[160px] mb-16"
+                className="scroll-mt-[140px] md:scroll-mt-[160px] mb-14 md:mb-16 max-w-[68ch]"
               >
-                <h2 className="text-[10px] font-sans uppercase tracking-[0.28em] text-ink/65 mb-3">
-                  {s.num}. {s.title}
+                <h2 className="border-b border-ink/20 pb-4 mb-6 text-[26px] md:text-[34px] font-bold tracking-[-0.025em] leading-[1.08] break-words">
+                  <span className="type-catalogue !text-[15px] md:!text-[17px] !tracking-normal font-normal text-ink/55 mr-3 align-middle">
+                    {s.num}
+                  </span>
+                  {s.title}
                 </h2>
-                <div className="border-t border-ink/15 mb-6" />
                 <div
-                  className="prose-standard"
+                  className="prose-standard !text-[17px] md:!text-[18px] break-words [&_table]:block [&_table]:overflow-x-auto [&_pre]:overflow-x-auto"
                   dangerouslySetInnerHTML={{ __html: s.bodyHtml }}
                 />
               </section>
             ))}
 
-            {/* Subordinate-to callout */}
             {fields.subordinateTo ? (
-              <aside className="mt-12 mb-16 border border-ink/15 bg-ink/[0.025] px-6 py-6 flex items-start gap-5">
-                <div className="shrink-0 mt-1 text-ink/85">
-                  <MNAGlyph
-                    family="concentric"
-                    seed={meta.id}
-                    size={32}
-                    className="w-8 h-8"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-display text-[20px] md:text-[22px] leading-tight text-ink mb-1">
-                    Subordinate to the {fields.subordinateTo.replace(/MNA Founding Charter/i, "Founding Charter").replace(/\(.*\)/, "").trim()}
-                  </p>
-                  <p className="text-[11px] font-sans uppercase tracking-[0.18em] text-ink/55">
-                    This standard operates under and is subordinate to the {fields.subordinateTo}.
-                  </p>
-                </div>
+              <aside className="mt-12 mb-14 max-w-[68ch] border border-ink/20 px-5 md:px-6 py-5 md:py-6">
+                <p className="text-[19px] md:text-[21px] font-semibold leading-tight">
+                  Subordinate to the{" "}
+                  {fields.subordinateTo.replace(/MNA Founding Charter/i, "Founding Charter").replace(/\(.*\)/, "").trim()}
+                </p>
+                <p className="mt-2 text-[16px] leading-relaxed text-ink/70">
+                  This {isConstitution ? "constitution" : "document"} operates under and is subordinate to the{" "}
+                  {fields.subordinateTo}.
+                </p>
               </aside>
             ) : null}
 
-            {/* Previous / Next section nav */}
-            <nav className="mt-16 pt-8 border-t border-ink/15 grid grid-cols-2 gap-8">
-              <div>
+            {/* Previous / next */}
+            <nav aria-label="More reading" className="mt-14 pt-8 border-t border-ink/20 max-w-[68ch] grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="min-w-0">
                 {activeTab > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab((t) => Math.max(0, t - 1))}
-                    className="block text-left group"
-                  >
-                    <span className="block text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-2">
-                      ← Previous Section
+                  <button type="button" onClick={() => goToTab(activeTab - 1)} className="group block text-left">
+                    <span className="flex items-center gap-2 text-[15px] text-ink/60">
+                      <ArrowLeft size={14} />
+                      Previous part
                     </span>
-                    <span className="block font-display text-[20px] md:text-[22px] text-ink leading-tight group-hover:text-ink/70 transition-colors">
-                      {tabs[activeTab - 1].label.toUpperCase()}
+                    <span className="mt-1 block text-[20px] md:text-[22px] font-semibold leading-tight group-hover:opacity-70 break-words">
+                      {tabs[activeTab - 1].label}
                     </span>
                   </button>
                 ) : siblings.prev ? (
-                  <Link href={siblings.prev.href} className="block group">
-                    <span className="block text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-2">
-                      ← Previous
+                  <Link href={siblings.prev.href} className="group block">
+                    <span className="flex items-center gap-2 text-[15px] text-ink/60">
+                      <ArrowLeft size={14} />
+                      Previous
                     </span>
-                    <span className="block font-display text-[20px] md:text-[22px] text-ink leading-tight group-hover:text-ink/70 transition-colors">
+                    <span className="mt-1 block text-[20px] md:text-[22px] font-semibold italic leading-tight group-hover:opacity-70 break-words">
                       {siblings.prev.title}
                     </span>
                   </Link>
                 ) : null}
               </div>
-              <div className="text-right">
+              <div className="min-w-0 sm:text-right">
                 {activeTab < tabs.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab((t) => Math.min(tabs.length - 1, t + 1))}
-                    className="block text-right group ml-auto"
-                  >
-                    <span className="block text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-2">
-                      Next Section →
+                  <button type="button" onClick={() => goToTab(activeTab + 1)} className="group block sm:ml-auto text-left sm:text-right">
+                    <span className="flex items-center sm:justify-end gap-2 text-[15px] text-ink/60">
+                      Next part
+                      <ArrowRight size={14} />
                     </span>
-                    <span className="block font-display text-[20px] md:text-[22px] text-ink leading-tight group-hover:text-ink/70 transition-colors">
-                      {tabs[activeTab + 1].label.toUpperCase()}
+                    <span className="mt-1 block text-[20px] md:text-[22px] font-semibold leading-tight group-hover:opacity-70 break-words">
+                      {tabs[activeTab + 1].label}
                     </span>
                   </button>
                 ) : siblings.next ? (
-                  <Link
-                    href={siblings.next.href}
-                    className="block group"
-                  >
-                    <span className="block text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-2">
-                      Next →
+                  <Link href={siblings.next.href} className="group block">
+                    <span className="flex items-center sm:justify-end gap-2 text-[15px] text-ink/60">
+                      Next
+                      <ArrowRight size={14} />
                     </span>
-                    <span className="block font-display text-[20px] md:text-[22px] text-ink leading-tight group-hover:text-ink/70 transition-colors">
+                    <span className="mt-1 block text-[20px] md:text-[22px] font-semibold italic leading-tight group-hover:opacity-70 break-words">
                       {siblings.next.title}
                     </span>
                   </Link>
                 ) : null}
               </div>
             </nav>
+
+            <Link
+              href={indexHref}
+              className="lg:hidden mt-10 inline-flex items-center gap-3 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors"
+            >
+              {indexLabel}
+              <ArrowRight size={15} />
+            </Link>
           </main>
         </div>
       </div>
@@ -389,117 +434,70 @@ export default function StandardClient({
   );
 }
 
-/* ─── Atoms ────────────────────────────────────────────────────────────── */
+/* ─── Helpers ──────────────────────────────────────────────────────────── */
 
-function MetaRow({ label, value }: { label: string; value: string }) {
-  return (
-    <>
-      <dt className="text-[10px] uppercase tracking-[0.22em] text-mna-white/45 self-center whitespace-nowrap">
-        {label}
-      </dt>
-      <dd className="text-mna-white/95 leading-snug">{value}</dd>
-    </>
-  );
+function sectionCount(tabs: StandardClientProps["tabs"]): number {
+  return tabs.reduce((n, t) => n + t.sections.length, 0);
 }
 
 function inferDocumentType(classification: string): string {
+  if (/constitution/i.test(classification)) return "Constitution";
   if (/founding/i.test(classification)) return "Charter";
   if (/standard/i.test(classification)) return "Standard";
   if (/protocol/i.test(classification)) return "Protocol";
   if (/registry/i.test(classification)) return "Registry";
-  if (/system design/i.test(classification)) return "System Design";
+  if (/system design/i.test(classification)) return "System design";
   return "Document";
 }
 
-/* ─── Blueprint hero — circle + crosshairs frame around the chosen glyph ─ */
+/* ─── Blueprint: circle and crosshairs around the document's glyph ─────── */
 
-function BlueprintHero({
-  family,
-  seed,
-}: {
-  family: GlyphFamily;
-  seed: string;
-}) {
-  /* Geometry: a circle inset by ~14% of the SVG width, with crosshairs at
-     N/S/E/W and registration plus-marks at the four corners. The chosen
-     glyph family is drawn centered inside the circle so each standard reads
-     as a different blueprint without producing one-off art per doc. */
-  const stroke = "rgba(255,255,255,0.45)";
-  const strokeFaint = "rgba(255,255,255,0.18)";
+function BlueprintHero({ family, seed }: { family: GlyphFamily; seed: string }) {
+  /* Drawn in currentColor so it sits on the bone page in ink. Each document
+     reads as a different blueprint without one-off art per document. */
   return (
-    <svg
-      viewBox="0 0 600 600"
-      className="block w-full h-full"
-      aria-hidden
-    >
-      {/* Outer registration plus marks */}
+    <svg viewBox="0 0 600 600" className="block w-full h-full" aria-hidden>
       {[
         [40, 40],
         [560, 40],
         [40, 560],
         [560, 560],
       ].map(([cx, cy], i) => (
-        <g key={i} stroke={stroke} strokeWidth={1}>
+        <g key={i} stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.2}>
           <line x1={cx - 10} y1={cy} x2={cx + 10} y2={cy} />
           <line x1={cx} y1={cy - 10} x2={cx} y2={cy + 10} />
         </g>
       ))}
-
-      {/* Faint cross-grid */}
-      <g stroke={strokeFaint} strokeWidth={0.5}>
+      <g stroke="currentColor" strokeOpacity={0.18} strokeWidth={0.8}>
         <line x1={300} y1={40} x2={300} y2={560} />
         <line x1={40} y1={300} x2={560} y2={300} />
       </g>
-
-      {/* Tick marks along axes */}
-      {Array.from({ length: 24 }).map((_, i) => {
+      {Array.from({ length: 25 }).map((_, i) => {
         const t = 60 + i * 20;
-        if (t < 60 || t > 540) return null;
         return (
-          <g key={`tick-${i}`} stroke={strokeFaint} strokeWidth={0.5}>
+          <g key={`tick-${i}`} stroke="currentColor" strokeOpacity={0.18} strokeWidth={0.8}>
             <line x1={t} y1={296} x2={t} y2={304} />
             <line x1={296} y1={t} x2={304} y2={t} />
           </g>
         );
       })}
-
-      {/* Main circle */}
-      <circle
-        cx={300}
-        cy={300}
-        r={210}
-        fill="none"
-        stroke={stroke}
-        strokeWidth={1.2}
-      />
-
-      {/* Cardinal crosshairs at circle perimeter */}
+      <circle cx={300} cy={300} r={210} fill="none" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.4} />
       {[
         [300, 90],
         [300, 510],
         [90, 300],
         [510, 300],
       ].map(([cx, cy], i) => (
-        <g key={`ch-${i}`} stroke={stroke} strokeWidth={1}>
+        <g key={`ch-${i}`} stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.2}>
           <line x1={cx - 8} y1={cy} x2={cx + 8} y2={cy} />
           <line x1={cx} y1={cy - 8} x2={cx} y2={cy + 8} />
         </g>
       ))}
-
-      {/* Inner glyph — sized to ~60% of circle */}
-      <g transform="translate(180,180)">
-        <foreignObject x="0" y="0" width="240" height="240">
-          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-          <div style={{ width: 240, height: 240, color: "rgba(255,255,255,0.85)" } as any}>
-            <MNAGlyph
-              family={family}
-              seed={seed}
-              size={240}
-              className="w-full h-full"
-            />
-          </div>
-        </foreignObject>
-      </g>
+      <foreignObject x="180" y="180" width="240" height="240">
+        <div style={{ width: 240, height: 240 }} className="text-ink/90">
+          <MNAGlyph family={family} seed={seed} size={240} className="w-full h-full" />
+        </div>
+      </foreignObject>
     </svg>
   );
 }

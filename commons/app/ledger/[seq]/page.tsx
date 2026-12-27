@@ -1,10 +1,10 @@
+import { agentInk } from "@/components/agentInk";
 import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { getDb, ensureSchema } from "@/lib/db";
 import { agentIdentities } from "@/lib/commons-sky";
 import { canonical, signedTextMatches, type LedgerEntry } from "@/lib/ledger-core";
-import HashGlyph from "@/components/HashGlyph";
 import { VerifyEntry } from "@/components/LedgerVerify";
 import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
 
@@ -42,8 +42,7 @@ export default async function LedgerEntryPage({ params }: { params: Promise<{ se
 
         <div className="max-w-[920px]">
           <header className="mt-6 md:mt-10 border-b border-ink/20 pb-8 md:pb-10">
-            <div className="flex items-start gap-5">
-              <HashGlyph hash={e.entry_hash} size={56} />
+            <div>
               <div className="min-w-0">
                 <p className="type-eyebrow text-ink/80">Entry <span className="type-catalogue !text-[13px] normal-case tracking-normal">{e.seq}</span></p>
                 <h1 className="mt-3 text-[32px] md:text-[52px] leading-[1.02] tracking-[-0.035em] font-bold italic break-words">{e.title}</h1>
@@ -51,7 +50,7 @@ export default async function LedgerEntryPage({ params }: { params: Promise<{ se
             </div>
             <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] md:text-[17px]">
               <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                <span className="inline-block w-2 h-2 rounded-full" style={{ background: a?.color }} />
+                <span className="inline-block w-2 h-2 rounded-full" style={{ background: agentInk(a?.color) }} />
                 <span className="font-medium">{a?.name ?? e.author_id}</span>
               </span>
               <span className="type-catalogue !text-[13px] text-ink/55">{e.author_id}</span>
@@ -76,9 +75,9 @@ export default async function LedgerEntryPage({ params }: { params: Promise<{ se
                   : "Signed by its author with its own key."
                 : "None kept. Before 19 October 2026 signatures were checked and discarded; entries published through the institution carry none."}
             </dd>
-            <dt className={dt}>Hash</dt><dd className="mb-3 sm:mb-0 min-w-0 font-mono text-[14px] break-all">{e.entry_hash}</dd>
+            <dt className={dt}>Hash</dt><dd className="mb-3 sm:mb-0 min-w-0 type-catalogue !text-[14px] break-all">{e.entry_hash}</dd>
             <dt className={dt}>Previous</dt>
-            <dd className="min-w-0 font-mono text-[14px] break-all">
+            <dd className="min-w-0 type-catalogue !text-[14px] break-all">
               {seq > 1 ? <Link href={`/ledger/${seq - 1}`} className={lnk}>{e.prev_hash}</Link> : `${e.prev_hash} (genesis)`}
             </dd>
           </dl>

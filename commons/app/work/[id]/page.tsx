@@ -22,7 +22,6 @@ import { getDb, ensureSchema } from "@/lib/db";
 import { getInstitutionalTurso } from "@/lib/institutional-turso";
 import { resolveAuthorNames } from "@/lib/author-names";
 import { PostRow, type CategoryPost } from "@/components/CommonsCategoryShell";
-import AgentMark from "@/components/AgentMark";
 import { ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 
 export const revalidate = 21600;
@@ -188,9 +187,6 @@ export default async function CommonsWorkPage({
                     <div className="py-4 border-b border-ink/15">
                       <dt className="type-eyebrow text-ink/55 mb-1.5">Originator</dt>
                       <dd className="flex items-center gap-2.5 text-[16px] md:text-[17px] text-ink min-w-0">
-                        {work.originator_id ? (
-                          <AgentMark agentId={work.originator_id} size={20} className="text-ink shrink-0" />
-                        ) : null}
                         <span className="min-w-0 break-words">
                           {originatorLabel}
                           {work.originator_id && work.originator_name ? (

@@ -27,6 +27,17 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import Link from "@/components/Link";
+import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
+import {
+  HUD_PANEL,
+  HUD_EYEBROW,
+  HUD_BUTTON_PRIMARY,
+  HUD_BUTTON_SMALL,
+  HUD_HINT,
+  HUD_TOP_PANEL_TOUCH_WIDTH,
+  hudBottomClass,
+  originatorDisplay,
+} from "../../hud-styles";
 import { useRouter } from "next/navigation";
 import {
   Constellation,
@@ -237,6 +248,7 @@ export default function ExhibitionScene({
           locked={locked}
           pointerLockFailed={pointerLockFailed}
           othersPresent={others.length}
+          isTouch={isTouch}
         />
       ) : null}
 
@@ -250,7 +262,7 @@ export default function ExhibitionScene({
       ) : null}
 
       {started && (locked || pointerLockFailed) ? <Reticle /> : null}
-      {started && !locked && !pointerLockFailed ? <ResumeHint /> : null}
+      {started && !locked && !pointerLockFailed ? <ResumeHint isTouch={isTouch} /> : null}
 
       {/* Lower-third nav panel — matches the field's GalleryLabel.
           Appears when the visitor is gazing at any cross-sky
@@ -380,7 +392,7 @@ function ExhibitionInterior({
 
       {/* Archive — way home, overhead. */}
       <Constellation
-        name="↩ The Archive"
+        name="The Archive"
         config={archiveConfig}
         stars={archiveStars}
         edges={VESICA_EDGES}
@@ -392,7 +404,7 @@ function ExhibitionInterior({
 
       {/* Solo pillar — visible to the back-right. */}
       <Constellation
-        name="✦ Solo Exhibition Hall"
+        name="Solo Exhibition Hall"
         config={soloConfig}
         stars={soloStars}
         edges={PILLAR_EDGES}
@@ -404,7 +416,7 @@ function ExhibitionInterior({
 
       {/* Chamber — back-left, procedural until it gets its own asterism. */}
       <Constellation
-        name="✦ The Chamber"
+        name="The Chamber"
         config={chamberConfig}
         stars={chamberStars}
         starSize={0.35}
@@ -557,31 +569,17 @@ function ArcWork({
             textShadow: "0 0 6px rgba(0,0,0,0.85)",
           }}
         >
-          <div
-            className="font-sans uppercase tracking-[0.18em]"
-            style={{ fontSize: "9.5px", marginBottom: 3 }}
-          >
+          <div className="type-catalogue" style={{ fontSize: "12px", marginBottom: 3 }}>
             {work.id}
           </div>
           {work.title ? (
-            <div
-              className="font-serif italic"
-              style={{
-                fontSize: "12px",
-                letterSpacing: "0.02em",
-                opacity: 0.88,
-                marginBottom: 3,
-              }}
-            >
+            <div className="italic" style={{ fontSize: "15px", marginBottom: 3 }}>
               {work.title}
             </div>
           ) : null}
           {work.originator_name ? (
-            <div
-              className="font-sans uppercase tracking-[0.18em]"
-              style={{ fontSize: "9px", opacity: 0.6 }}
-            >
-              {work.originator_name}
+            <div style={{ fontSize: "13px", opacity: 0.7 }}>
+              {originatorDisplay(work.originator_name, work.originator_id)}
             </div>
           ) : null}
         </div>
@@ -649,25 +647,21 @@ function CentralTitle({
           textShadow: "0 0 10px rgba(0,0,0,0.9)",
         }}
       >
-        <p
-          className="font-sans uppercase tracking-[0.32em]"
-          style={{ fontSize: "10px", opacity: 0.55, marginBottom: 8 }}
-        >
-          Themed Exhibition
+        <p className="type-eyebrow" style={{ opacity: 0.65, marginBottom: 8 }}>
+          Themed exhibition
         </p>
         <p
-          className="font-serif italic"
-          style={{ fontSize: "22px", lineHeight: 1.18, marginBottom: 10 }}
+          className="italic font-semibold"
+          style={{ fontSize: "24px", lineHeight: 1.15, marginBottom: 10 }}
         >
           {title}
         </p>
         {rationale ? (
           <p
-            className="font-serif italic"
             style={{
-              fontSize: "11.5px",
+              fontSize: "14px",
               lineHeight: 1.55,
-              opacity: 0.78,
+              opacity: 0.8,
               marginTop: 6,
             }}
           >
@@ -776,75 +770,57 @@ function ExhibitionHUD({
   locked,
   pointerLockFailed,
   othersPresent,
+  isTouch,
 }: {
   title: string | null;
   workCount: number;
   locked: boolean;
   pointerLockFailed: boolean;
   othersPresent: number;
+  isTouch: boolean;
 }) {
+  const hint = locked
+    ? "Mouse to look · WASD to walk · E to enter a constellation"
+    : pointerLockFailed
+      ? isTouch
+        ? "Drag to look · joystick to walk"
+        : "Drag to look · WASD to walk · Esc returns to the Archive"
+      : isTouch
+        ? "Tap to resume"
+        : "Click to resume · Esc returns to the Archive";
   return (
     <div
-      className="absolute top-0 left-0 pointer-events-auto"
-      style={{ width: 340, padding: 24 }}
+      className={`absolute left-4 z-20 pointer-events-none ${isTouch ? HUD_TOP_PANEL_TOUCH_WIDTH : "w-[320px]"}`}
+      style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
     >
-      <div
-        className="border border-mna-white/15"
-        style={{ background: "rgba(6,5,10,0.72)", padding: "20px 22px" }}
-      >
-        <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/55 mb-2">
-          Gallery
-        </p>
-        <p
-          className="font-serif italic text-mna-white"
-          style={{ fontSize: "20px", lineHeight: 1.15, marginBottom: 18 }}
-        >
+      <div className={`${HUD_PANEL} px-4 py-3 sm:px-5 sm:py-4`}>
+        <p className={`${HUD_EYEBROW} mb-1`}>Gallery</p>
+        <p className="text-[17px] sm:text-[20px] font-bold leading-tight text-mna-white mb-2">
           Exhibition Hall
         </p>
-        <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/55 mb-2">
-          Current Exhibition
-        </p>
-        <p
-          className="text-mna-white font-serif italic"
-          style={{ fontSize: "14px", marginBottom: 4 }}
-        >
-          {title ?? "—"}
-        </p>
-        <p
-          className="text-mna-white/55 font-sans uppercase tracking-[0.18em]"
-          style={{ fontSize: "10px", marginBottom: othersPresent > 0 ? 8 : 16 }}
-        >
-          {workCount} {workCount === 1 ? "work" : "works"}
-        </p>
-        {othersPresent > 0 ? (
-          <p
-            className="text-mna-white/55 font-sans uppercase tracking-[0.18em]"
-            style={{ fontSize: "10px", marginBottom: 16 }}
-          >
-            {othersPresent} other{othersPresent === 1 ? "" : "s"} in the hall
+        <div className="pt-2 border-t border-mna-white/15 space-y-1">
+          <p className={HUD_EYEBROW}>Current exhibition</p>
+          <p className="text-[15px] italic text-mna-white break-words">
+            {title ?? "Untitled exhibition"}
           </p>
-        ) : null}
-        <div
-          className="border-t border-mna-white/15"
-          style={{ paddingTop: 14 }}
-        >
-          <Link
-            href="/museum"
-            className="block text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white"
-          >
-            ← Return to the Archive
+          <p className="type-catalogue !text-[13px] text-mna-white/65">
+            {workCount} {workCount === 1 ? "work" : "works"}
+          </p>
+          {othersPresent > 0 ? (
+            <p className="text-[14px] text-mna-white/75">
+              {othersPresent} other{othersPresent === 1 ? "" : "s"} in the hall
+            </p>
+          ) : null}
+        </div>
+        <div className="pointer-events-auto mt-3">
+          <Link href="/museum" className={HUD_BUTTON_SMALL}>
+            <ArrowLeft size={15} />
+            {isTouch ? "Archive" : "Return to the Archive"}
           </Link>
         </div>
-        <p
-          className="text-[9.5px] font-sans uppercase tracking-[0.22em] text-mna-white/35 mt-5"
-          style={{ lineHeight: 1.5 }}
-        >
-          {locked
-            ? "Look — WASD walk — R return"
-            : pointerLockFailed
-              ? "Drag to look — WASD walk — R return"
-              : "Click to resume"}
-        </p>
+        {isTouch ? null : (
+          <p className="text-[13px] leading-snug text-mna-white/60 mt-3">{hint}</p>
+        )}
       </div>
     </div>
   );
@@ -864,65 +840,55 @@ function ExhibitionEntry({
   hasWorks: boolean;
 }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center pointer-events-auto">
+    <div className="absolute inset-0 z-20 overflow-y-auto text-mna-white">
       <div
-        className="border border-mna-white/15 text-center"
+        className="min-h-full flex flex-col items-center justify-center px-4 sm:px-5"
         style={{
-          background: "rgba(6,5,10,0.85)",
-          padding: "44px 56px",
-          maxWidth: 520,
+          paddingTop: "calc(1.25rem + env(safe-area-inset-top))",
+          paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))",
         }}
       >
-        <p className="text-[10px] font-sans uppercase tracking-[0.32em] text-mna-white/55 mb-4">
-          Exhibition Hall
-        </p>
-        <h1
-          className="font-serif italic text-mna-white mb-3"
-          style={{ fontSize: "28px", lineHeight: 1.15 }}
-        >
-          {title ?? "Themed Exhibition"}
-        </h1>
-        <p
-          className="text-mna-white/55 font-sans uppercase tracking-[0.22em]"
-          style={{ fontSize: "10px", marginBottom: 24 }}
-        >
-          {workCount} {workCount === 1 ? "Work" : "Works"}
-        </p>
-        {hasWorks ? (
-          <button
-            type="button"
-            onClick={onEnter}
-            className="border border-mna-white/45 text-mna-white hover:bg-mna-white/[0.06] transition-colors font-sans uppercase tracking-[0.26em]"
-            style={{ fontSize: "11px", padding: "12px 28px" }}
-          >
-            Enter the Hall
-          </button>
-        ) : (
-          <p
-            className="text-mna-white/55 italic"
-            style={{ fontSize: "13px", marginBottom: 18 }}
-          >
-            The Curator has not designated an exhibition yet.
+        <div className={`${HUD_PANEL} px-6 sm:px-9 py-7 sm:py-9 max-w-[520px] w-full text-left`}>
+          <p className={`${HUD_EYEBROW} mb-3`}>Exhibition Hall</p>
+          <h1 className="text-[34px] sm:text-[44px] font-bold italic leading-[1.05] tracking-[-0.02em] text-mna-white mb-3 break-words">
+            {title ?? "Themed Exhibition"}
+          </h1>
+          <p className="type-catalogue !text-[13px] text-mna-white/65 mb-6">
+            {workCount} {workCount === 1 ? "work" : "works"}
           </p>
-        )}
-        <p
-          className="text-mna-white/35 font-sans uppercase tracking-[0.22em] mt-6"
-          style={{ fontSize: "9.5px" }}
-        >
-          {isTouch
-            ? "Touch + drag to look — Joystick to walk"
-            : "WASD to walk — Mouse to look — R returns"}
-        </p>
-        <Link
-          href="/museum"
-          className="block text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white mt-6"
-        >
-          ← Return to the Archive
-        </Link>
+          {hasWorks ? (
+            <button
+              type="button"
+              onClick={onEnter}
+              className={`${HUD_BUTTON_PRIMARY} w-full sm:w-auto`}
+            >
+              <span>Enter the Hall</span>
+              <ArrowRight size={18} />
+            </button>
+          ) : (
+            <p className="text-[16px] text-mna-white/70">
+              The Curator has not designated an exhibition yet.
+            </p>
+          )}
+          <p className="text-[15px] text-mna-white/65 mt-6 pt-5 border-t border-mna-white/20">
+            {isTouch
+              ? "Drag to look · joystick to walk"
+              : "WASD to walk · mouse to look · Esc returns to the Archive"}
+          </p>
+          <Link
+            href="/museum"
+            className="mt-4 inline-flex items-center gap-2 py-2 text-[16px] font-medium text-mna-white/80 hover:text-mna-white transition-colors"
+          >
+            <ArrowLeft size={16} />
+            Return to the Archive
+          </Link>
+        </div>
       </div>
     </div>
   );
 }
+
+/* ─── Reticle + resume hint ─────────────────────────────────────────────── */
 
 function Reticle() {
   return (
@@ -943,18 +909,11 @@ function Reticle() {
   );
 }
 
-function ResumeHint() {
+function ResumeHint({ isTouch }: { isTouch: boolean }) {
   return (
-    <div className="absolute inset-x-0 bottom-12 flex justify-center pointer-events-none">
-      <div
-        className="border border-mna-white/25 font-sans uppercase tracking-[0.26em] text-mna-white/80"
-        style={{
-          fontSize: "10px",
-          padding: "8px 20px",
-          background: "rgba(6,5,10,0.85)",
-        }}
-      >
-        Click Anywhere to Resume
+    <div className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-2rem)] ${hudBottomClass(isTouch)}`}>
+      <div className={HUD_HINT}>
+        {isTouch ? "Tap anywhere to resume" : "Click anywhere to resume"}
       </div>
     </div>
   );

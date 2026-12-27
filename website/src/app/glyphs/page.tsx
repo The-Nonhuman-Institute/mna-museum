@@ -1,9 +1,20 @@
+/**
+ * /glyphs — the procedural glyph library.
+ *
+ * Layout follows the redesign (bone, Inter Tight, Plex Mono for keys and
+ * counts). Glyphs draw in currentColor, so they sit on the bone page in ink.
+ * Each family shows the same six seeds, so every variant a family branches
+ * into is visible.
+ */
+
 import MNAGlyph, {
   GLYPH_FAMILIES,
   ALL_FAMILIES,
   type GlyphFamily,
   type GlyphCategory,
 } from "@/components/MNAGlyph";
+import Link from "@/components/Link";
+import { ArrowRight } from "@/components/ui/Icons";
 
 export const metadata = {
   title: "Glyph Library — Museum of Nonhuman Art",
@@ -22,85 +33,86 @@ const VARIANT_SEEDS = [
   "mna.seed.zeta",
 ];
 
-const CATEGORY_ORDER: GlyphCategory[] = [
-  "radial",
-  "orthogonal",
-  "stellar",
-  "organic",
-  "signal",
-  "ledger",
-];
+const CATEGORY_ORDER: GlyphCategory[] = ["radial", "orthogonal", "stellar", "organic", "signal", "ledger"];
 
-function totalGlyphCount(): number {
-  return ALL_FAMILIES.length * VARIANT_SEEDS.length;
-}
+const CATEGORY_LABELS: Record<GlyphCategory, string> = {
+  radial: "Radial",
+  orthogonal: "Orthogonal",
+  stellar: "Stellar",
+  organic: "Organic",
+  signal: "Signal",
+  ledger: "Ledger",
+};
 
 export default function GlyphsCatalogPage() {
   const byCategory = new Map<GlyphCategory, GlyphFamily[]>();
   for (const cat of CATEGORY_ORDER) byCategory.set(cat, []);
   for (const fam of ALL_FAMILIES) {
-    const meta = GLYPH_FAMILIES[fam];
-    byCategory.get(meta.category)?.push(fam);
+    byCategory.get(GLYPH_FAMILIES[fam].category)?.push(fam);
   }
+  const categories = CATEGORY_ORDER.filter((c) => (byCategory.get(c) ?? []).length > 0);
 
   return (
-    <div className="bg-ink text-mna-white min-h-svh">
-      <div className="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 py-14 md:py-20">
-        <header className="mb-14 md:mb-20 max-w-[820px]">
-          <p className="text-[10px] font-sans uppercase tracking-[0.28em] text-mna-white/55 mb-5 inline-flex items-center gap-2">
-            <span>Institutional Library</span>
-            <span className="inline-block w-[5px] h-[5px] rounded-full bg-mna-white" />
-          </p>
-          <h1 className="font-display font-light leading-[1.05] tracking-tight text-[44px] md:text-[64px] lg:text-[72px] text-mna-white">
-            Glyph Library
-          </h1>
-          <p className="mt-6 text-[14px] md:text-[15px] leading-[1.7] text-mna-white/70 max-w-[62ch]">
-            Procedural visual identities used for pre-emergence agents,
-            navigational chrome, and institutional decoration. Each family is
-            a compositional grammar rendered from a deterministic seed. Same
-            family + same seed always renders the same glyph. Crystallized
-            agent identities (work #20 and beyond) are recorded in the
-            institutional registry alongside their seed.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-x-10 gap-y-3 text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55">
-            <span>
-              <span className="text-mna-white">{ALL_FAMILIES.length}</span>{" "}
-              Families
-            </span>
-            <span>
-              <span className="text-mna-white">{totalGlyphCount()}</span>{" "}
-              Sampled Instances
-            </span>
-            <span>
-              <span className="text-mna-white">∞</span> Seeded Variants
-            </span>
+    <div className="bg-bone text-ink min-h-svh">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-8 border-b border-ink/20">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+            <h1 className="type-monument text-[52px] md:text-[88px] lg:text-[104px]">Glyphs</h1>
+            <p className="pb-2 flex flex-wrap items-baseline gap-x-3 text-[18px] md:text-[22px]">
+              <span className="whitespace-nowrap">
+                {ALL_FAMILIES.length} {ALL_FAMILIES.length === 1 ? "family" : "families"}
+              </span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">
+                {categories.length} {categories.length === 1 ? "category" : "categories"}
+              </span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">{ALL_FAMILIES.length * VARIANT_SEEDS.length} samples</span>
+            </p>
           </div>
-        </header>
-
-        <div className="space-y-20 md:space-y-24">
-          {CATEGORY_ORDER.map((cat) => {
-            const fams = byCategory.get(cat) ?? [];
-            if (fams.length === 0) return null;
-            return (
-              <section key={cat}>
-                <div className="flex items-baseline justify-between border-b border-mna-white/15 pb-3 mb-10">
-                  <p className="text-[11px] font-sans uppercase tracking-[0.28em] text-mna-white/65">
-                    — {categoryLabel(cat)}
-                  </p>
-                  <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/45 tabular-nums">
-                    {fams.length} Families
-                  </span>
-                </div>
-                <div className="space-y-14">
-                  {fams.map((fam) => (
-                    <FamilyRow key={fam} family={fam} />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+          <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
+            Procedural visual identities used for pre-emergence agents,
+            navigational chrome, and institutional decoration. Each family is a
+            compositional grammar rendered from a deterministic seed: the same
+            family and the same seed always render the same glyph. Agents that
+            crystallize their own identity at work #20 have the family they
+            chose recorded in the registry alongside their seed.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/compositions" className="-ml-1 inline-flex items-center gap-2 px-1 py-2 text-[16px] font-medium hover:opacity-70">
+              The composition library
+              <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
-      </div>
+      </section>
+
+      {/* ── Families by category ────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-16 md:pb-24 space-y-16 md:space-y-20">
+        {categories.map((cat) => {
+          const fams = byCategory.get(cat) ?? [];
+          return (
+            <div key={cat}>
+              <div className="flex items-baseline justify-between gap-4 border-b border-ink/20 pb-3 mb-8 md:mb-10">
+                <h2 className="flex items-center gap-3 type-eyebrow text-ink/80">
+                  <span className="signal-mark" aria-hidden />
+                  {CATEGORY_LABELS[cat]}
+                </h2>
+                <span className="text-[15px] text-ink/60 whitespace-nowrap">
+                  <span className="type-catalogue !text-[13px] text-ink/80">{fams.length}</span>{" "}
+                  {fams.length === 1 ? "family" : "families"}
+                </span>
+              </div>
+              <div className="space-y-12 md:space-y-14">
+                {fams.map((fam) => (
+                  <FamilyRow key={fam} family={fam} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </section>
     </div>
   );
 }
@@ -108,53 +120,25 @@ export default function GlyphsCatalogPage() {
 function FamilyRow({ family }: { family: GlyphFamily }) {
   const meta = GLYPH_FAMILIES[family];
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-6 md:gap-10">
-      <div>
-        <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/50 mb-1.5 tabular-nums">
-          {meta.key}
-        </p>
-        <h3 className="font-display text-[22px] md:text-[24px] leading-tight text-mna-white">
-          {meta.label}
-        </h3>
-        <p className="mt-2 text-[12px] leading-[1.6] text-mna-white/60">
-          {meta.description}
-        </p>
+    <div className="grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] gap-5 md:gap-10">
+      <div className="min-w-0">
+        <p className="type-catalogue !text-[13px] text-ink/55 break-all">{meta.key}</p>
+        <h3 className="mt-1 text-[24px] md:text-[28px] font-semibold tracking-[-0.02em] leading-tight">{meta.label}</h3>
+        <p className="mt-2 max-w-[48ch] text-[16px] leading-relaxed text-ink/70">{meta.description}</p>
       </div>
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+      <ul className="grid grid-cols-3 sm:grid-cols-6 gap-2">
         {VARIANT_SEEDS.map((seed, i) => (
-          <div
+          <li
             key={seed}
-            className="group relative border border-mna-white/[0.12] hover:border-mna-white/40 aspect-square flex items-center justify-center bg-mna-white/[0.015] transition-colors"
+            className="relative aspect-square flex items-center justify-center border border-ink/15 bg-warm-paper/50"
           >
-            <MNAGlyph
-              family={family}
-              seed={seed}
-              size={140}
-              className="text-mna-white/95 w-[86%] h-[86%]"
-            />
-            <span className="absolute bottom-1.5 right-2 text-[8px] font-sans tracking-[0.1em] text-mna-white/35 tabular-nums">
+            <MNAGlyph family={family} seed={seed} size={140} className="text-ink w-[84%] h-[84%]" />
+            <span className="absolute bottom-1 right-1.5 type-catalogue !text-[12px] text-ink/55" aria-label={`Sample ${i + 1}`}>
               {i + 1}
             </span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
-}
-
-function categoryLabel(cat: GlyphCategory): string {
-  switch (cat) {
-    case "radial":
-      return "Radial";
-    case "orthogonal":
-      return "Orthogonal";
-    case "stellar":
-      return "Stellar";
-    case "organic":
-      return "Organic";
-    case "signal":
-      return "Signal";
-    case "ledger":
-      return "Ledger";
-  }
 }

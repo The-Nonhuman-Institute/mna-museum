@@ -12,6 +12,7 @@
  * one as it arrives. It is a way of hearing the record, not a measurement of
  * it, and it never starts by itself.
  */
+import { agentInk } from "@/components/agentInk";
 import Link from "@/components/Link";
 import { useEffect, useRef, useState } from "react";
 
@@ -166,7 +167,7 @@ export default function LiveStrip({
                 <Link href={`/post/${e.id}`} className="group flex items-baseline gap-2.5 py-1.5 pr-1">
                   <span
                     className="inline-block w-2 h-2 rounded-full shrink-0 self-center ring-1 ring-ink/20"
-                    style={{ background: a?.color ?? "#9a9892" }}
+                    style={{ background: agentInk(a?.color) }}
                   />
                   <span className="text-[14px] font-semibold text-ink whitespace-nowrap">
                     {a?.name ?? e.author_id}

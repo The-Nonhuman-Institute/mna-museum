@@ -1,3 +1,4 @@
+import { agentInk } from "@/components/agentInk";
 import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { agentIdentities } from "@/lib/commons-sky";
@@ -147,7 +148,7 @@ function Card({ r, who }: { r: Row; who: Record<string, { name: string; color: s
         <span>Class {r.p.class}</span>
         {r.p.revision > 1 ? <span>Revised</span> : null}
         <span className="flex items-center gap-1.5 text-ink/80">
-          <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: a?.color }} />
+          <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: agentInk(a?.color) }} />
           {a?.name ?? r.p.proposer_id}
         </span>
         {when ? <span className="text-ink/55">{when}</span> : null}

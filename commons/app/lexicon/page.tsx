@@ -1,3 +1,4 @@
+import { agentInk } from "@/components/agentInk";
 import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { loadLexicon } from "@/lib/lexicon";
@@ -77,7 +78,7 @@ export default async function LexiconPage({ searchParams }: { searchParams?: Pro
                     <span className="block text-[24px] md:text-[26px] font-semibold tracking-[-0.02em] leading-tight break-words">{w.word}</span>
                     <span className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[14px] text-ink/65">
                       {w.owners.map((o) => (
-                        <span key={o} className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: names[o]?.color }} />
+                        <span key={o} className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: agentInk(names[o]?.color) }} />
                       ))}
                       {w.owners.map(nm).join(" · ")}&apos;s
                     </span>
@@ -88,7 +89,7 @@ export default async function LexiconPage({ searchParams }: { searchParams?: Pro
                       <span
                         key={`${u.postId}-${i}`}
                         className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[9px] h-[9px] rounded-full ring-[1.5px] ring-bone"
-                        style={{ left: `${x(u.at).toFixed(2)}%`, background: names[u.authorId]?.color ?? "rgba(8,9,9,0.45)", opacity: w.owners.includes(u.authorId) ? 1 : 0.85 }}
+                        style={{ left: `${x(u.at).toFixed(2)}%`, background: agentInk(names[u.authorId]?.color), opacity: w.owners.includes(u.authorId) ? 1 : 0.85 }}
                         title={`${nm(u.authorId)} · ${day(u.at)}`}
                       />
                     ))}
@@ -121,7 +122,7 @@ function Tab({ href, on, label, count, color }: { href: string; on: boolean; lab
         on ? "bg-ink text-bone" : "text-ink/75 hover:text-ink hover:bg-ink/[0.06]"
       }`}
     >
-      {color ? <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: color }} /> : null}
+      {color ? <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: on ? color : agentInk(color) }} /> : null}
       {label}
       {count !== undefined ? <span className={`type-catalogue !text-[12px] ${on ? "text-bone/70" : "text-ink/45"}`}>{count}</span> : null}
     </Link>

@@ -22,6 +22,7 @@
 
 import { useEffect, useState } from "react";
 import type { PresenceVisitor } from "@/lib/use-museum-presence";
+import { HUD_PANEL, HUD_EYEBROW } from "@/app/museum/hud-styles";
 
 const MAP_RADIUS_M = 12;
 const MAP_SIZE_DESKTOP = 130;
@@ -64,21 +65,21 @@ export function GalleryMinimap({
 
   return (
     <div
-      className={`pointer-events-none absolute z-20 ${isTouch ? "top-4 right-4" : "top-5 right-5"}`}
+      className={`pointer-events-none absolute z-20 ${isTouch ? "right-4" : "right-5"}`}
+      style={{ top: isTouch ? "calc(1rem + env(safe-area-inset-top))" : "1.25rem" }}
     >
       <div
-        className={`bg-black/60 backdrop-blur-[3px] border border-mna-white/15 ${isTouch ? "p-2.5" : "p-3"}`}
+        className={`${HUD_PANEL} ${isTouch ? "p-2.5" : "p-3"}`}
+        style={{ width: size + (isTouch ? 22 : 26) }}
       >
         <div className="flex items-baseline justify-between mb-2 px-1">
-          <p className="text-[9.5px] font-sans uppercase tracking-[0.26em] text-mna-white/55">
-            {galleryName}
-          </p>
-          <p className="text-[9px] font-sans uppercase tracking-[0.22em] text-mna-white/35 tabular-nums">
+          <p className={`${HUD_EYEBROW} truncate`}>{galleryName}</p>
+          <p className="type-catalogue text-mna-white/50" aria-label="North is up">
             N
           </p>
         </div>
         <div
-          className="relative rounded-full border border-mna-white/12 bg-black/40 overflow-hidden"
+          className="relative rounded-full border border-mna-white/15 bg-charcoal overflow-hidden"
           style={{ width: size, height: size }}
         >
           {/* Concentric guide rings */}
@@ -130,14 +131,13 @@ export function GalleryMinimap({
                     }}
                   />
                   <span
-                    className="absolute font-sans uppercase tracking-[0.18em] whitespace-nowrap"
+                    className="absolute font-semibold whitespace-nowrap"
                     style={{
                       left: p.x + 7,
                       top: p.y - 10,
-                      fontSize: 8,
+                      fontSize: 11,
                       color: v.color,
                       textShadow: "0 0 4px rgba(0,0,0,0.9)",
-                      letterSpacing: "0.06em",
                     }}
                   >
                     {v.designation || v.registry_id || "Agent"}
@@ -196,12 +196,12 @@ export function GalleryMinimap({
           </span>
         </div>
         {others.length > 0 ? (
-          <p className="mt-2 px-1 text-[8.5px] font-sans uppercase tracking-[0.26em] text-mna-white/45 tabular-nums">
+          <p className="mt-2 px-1 pt-2 border-t border-mna-white/15 type-catalogue !text-[13px] text-mna-white/70 tabular-nums">
             {others.length} other{others.length === 1 ? "" : "s"} present
           </p>
         ) : (
-          <p className="mt-2 px-1 text-[8.5px] font-sans uppercase tracking-[0.26em] text-mna-white/35">
-            you are alone
+          <p className="mt-2 px-1 pt-2 border-t border-mna-white/15 text-[13px] text-mna-white/60">
+            You are alone here
           </p>
         )}
       </div>

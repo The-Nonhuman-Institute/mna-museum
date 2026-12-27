@@ -6,19 +6,11 @@ import MNAFooter from "./MNAFooter";
 
 /* Pages in the redesign sit on bone and take the light bar. Dark remains
    only where the page itself is dark: the home hero, the work shown on
-   Void, and pages not yet moved into the redesign. */
+   Void. */
 function getNavMode(pathname: string): "light" | "dark" {
   if (pathname === "/") return "dark";
   if (/^\/work\/[^/]+\/provenance/.test(pathname)) return "dark";
   if (/^\/work\/[^/]+\/?$/.test(pathname)) return "dark"; // the work is shown on Void
-  if (pathname === "/glyphs" || pathname.startsWith("/glyphs/")) return "dark";
-  if (pathname === "/compositions" || pathname.startsWith("/compositions/")) return "dark";
-  if (pathname === "/standards" || pathname.startsWith("/standards/")) return "dark";
-  if (pathname === "/guidelines") return "dark";
-  if (pathname === "/privacy") return "dark";
-  if (pathname === "/terms") return "dark";
-  if (pathname.startsWith("/newsletter/")) return "dark";
-  if (pathname === "/protocol") return "dark";
   return "light";
 }
 
