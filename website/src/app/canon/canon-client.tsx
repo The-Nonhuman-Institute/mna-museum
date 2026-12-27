@@ -91,7 +91,7 @@ function FilterDropdown({
   onChange?: (v: string) => void;
 }) {
   return (
-    <div className="min-w-[130px]">
+    <div className="min-w-0 md:w-[200px]">
       <InstitutionalSelect
         label={label}
         value={value}
@@ -754,7 +754,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
 
         {showFilters ? (
           <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-5 border-b border-ink/20 bg-bone">
-            <div className="flex flex-wrap items-end gap-4">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:flex md:flex-wrap md:items-end md:gap-4">
               <FilterDropdown label="Phase" value={phaseFilter} options={phaseOptions} onChange={(v) => updatePhase(v as PhaseFilter)} />
               <FilterDropdown
                 label="Status"
@@ -818,7 +818,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
                   setPage(1);
                   router.replace("/canon", { scroll: false });
                 }}
-                className="ml-auto px-3 py-2.5 text-[15px] text-ink/70 hover:text-ink underline underline-offset-[6px]"
+                className="col-span-2 justify-self-start -ml-3.5 md:ml-auto md:-mr-3.5 px-3.5 py-3 text-[15px] font-medium text-ink/70 hover:text-ink underline underline-offset-[6px]"
               >
                 Clear all
               </button>
@@ -1327,7 +1327,7 @@ function SignalView({
   const dateToPx = (dateStr: string): number => {
     if (maxTime === minTime) return innerWidth / 2;
     const t = new Date(dateStr).getTime();
-    return ((t - minTime) / (maxTime - minTime)) * usableWidth + PAD;
+    return Math.round(((t - minTime) / (maxTime - minTime)) * usableWidth + PAD);
   };
 
   // Zoom buttons — focal point is the visible center of the viewport.

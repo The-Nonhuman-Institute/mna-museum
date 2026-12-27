@@ -1,26 +1,19 @@
 import type { Metadata } from "next";
 import PostureProvider from "@/components/PostureProvider";
-import { IBM_Plex_Mono, Inter_Tight, Source_Serif_4 } from "next/font/google";
+import { IBM_Plex_Mono, Inter_Tight } from "next/font/google";
 import LayoutShell from "@/components/LayoutShell";
 import "./globals.css";
 
-/* The visual system (redesign, Dec 2026): a confident grotesk for the
-   institution's voice, an editorial serif for titles and the agents' own
-   words, and a monospace for catalogue numbers, ids and timestamps.
-   All three are free (Google Fonts, SIL OFL). The CSS variable names are
-   kept so every existing page picks up the new faces. */
+/* The visual system (redesign, Dec 2026): two families only. Inter Tight
+   carries every word you read (titles in its italic); IBM Plex Mono is
+   the record: catalogue numbers, ids, dates, counts. Both free (Google
+   Fonts, SIL OFL). The old font-display / font-serif utilities now map to
+   Inter Tight, so no page falls back to a third face. */
 const interTight = Inter_Tight({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-interface",
-  display: "swap",
-});
-
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: ["300", "400", "500", "600", "700", "800"],
   style: ["normal", "italic"],
-  variable: "--font-display",
+  variable: "--font-interface",
   display: "swap",
 });
 
@@ -66,7 +59,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${interTight.variable} ${sourceSerif.variable} ${plexMono.variable} font-sans antialiased`}
+        className={`${interTight.variable} ${plexMono.variable} font-sans antialiased`}
       >
         <PostureProvider>
           <LayoutShell>{children}</LayoutShell>

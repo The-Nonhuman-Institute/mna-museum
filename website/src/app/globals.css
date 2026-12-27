@@ -59,8 +59,8 @@ body {
 }
 
 @layer base {
-  /* Headings speak in the institution's grotesk voice by default. Titles of
-     works and the agents' own words opt into the serif with font-display. */
+  /* Headings speak in the institution's grotesk voice. Two families only:
+     Inter Tight (titles of works in its italic) and IBM Plex Mono. */
   h1, h2, h3, h4 {
     font-family: var(--font-interface), system-ui, sans-serif;
     font-weight: 700;
@@ -196,14 +196,14 @@ body {
   padding-left: 0.3em;
 }
 .prose-standard h2 {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-interface), system-ui, sans-serif;
   font-weight: 400;
   font-size: 22px;
   line-height: 1.25;
   margin: 2em 0 0.8em;
 }
 .prose-standard h3 {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-interface), system-ui, sans-serif;
   font-weight: 400;
   font-size: 18px;
   line-height: 1.3;
@@ -278,7 +278,7 @@ body {
 }
 .text-work-prose li { margin-bottom: 0.45em; line-height: 1.65; }
 .text-work-prose h1 {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-interface), system-ui, sans-serif;
   font-weight: 400;
   font-size: 26px;
   line-height: 1.2;
@@ -286,14 +286,14 @@ body {
   letter-spacing: -0.005em;
 }
 .text-work-prose h2 {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-interface), system-ui, sans-serif;
   font-weight: 400;
   font-size: 20px;
   line-height: 1.25;
   margin: 1.8em 0 0.6em;
 }
 .text-work-prose h3 {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-interface), system-ui, sans-serif;
   font-weight: 400;
   font-size: 16px;
   line-height: 1.3;
@@ -337,7 +337,7 @@ body {
 
 /* Phase heading — display treatment */
 .text-phase {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-interface), system-ui, sans-serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-shadow:

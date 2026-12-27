@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ChevronDown } from "@/components/ui/Icons";
 
 export interface SelectOption {
   value: string;
@@ -136,24 +137,25 @@ export default function InstitutionalSelect({
   const isDark = tone === "dark";
   const btnBase = isDark
     ? "bg-ink text-mna-white border-mna-white/30 hover:border-mna-white/60"
-    : "bg-bone text-ink border-ink/20 hover:border-ink/40";
+    : "bg-bone text-ink border-ink/25 hover:border-ink/60";
   const panelBase = isDark
     ? "bg-ink text-mna-white border-mna-white/20"
     : "bg-mna-white text-ink border-ink/20";
-  const chevronColor = isDark ? "text-mna-white/60" : "text-ink/50";
-  const itemHover = isDark ? "hover:bg-mna-white/5" : "hover:bg-warm-paper";
-  const itemActive = isDark ? "bg-mna-white/10" : "bg-warm-paper/80";
-  const itemMuted = isDark ? "text-mna-white/45" : "text-ink/45";
-  const dividerColor = isDark ? "border-mna-white/10" : "border-ink/5";
+  const chevronColor = isDark ? "text-mna-white/70" : "text-ink/70";
+  const itemHover = isDark ? "hover:bg-mna-white/[0.08]" : "hover:bg-warm-paper";
+  const itemActive = isDark ? "bg-mna-white/[0.08]" : "bg-warm-paper";
+  // The chosen option is a solid fill, never a dot or ring.
+  const itemSelected = isDark ? "bg-mna-white text-ink" : "bg-ink text-bone";
+  const dividerColor = isDark ? "border-mna-white/10" : "border-ink/10";
 
   const padding =
-    size === "compact" ? "pl-3 pr-8 py-2" : "pl-3.5 pr-9 py-2.5";
-  const textSize = size === "compact" ? "text-[11px]" : "text-[13px]";
+    size === "compact" ? "pl-3 pr-9 py-2" : "pl-3.5 pr-10 py-3";
+  const textSize = size === "compact" ? "text-[13px]" : "text-[15px]";
 
   return (
     <div className={`flex flex-col ${widthClass === "w-full" ? "" : widthClass}`}>
       {label ? (
-        <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55 mb-1.5">
+        <span className={`text-[12px] font-semibold uppercase tracking-[0.1em] mb-2 ${isDark ? "text-mna-white/60" : "text-ink/60"}`}>
           {label}
         </span>
       ) : null}
@@ -172,11 +174,11 @@ export default function InstitutionalSelect({
           <span className="block truncate">{selected?.label ?? ""}</span>
           <span
             aria-hidden
-            className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 ${chevronColor} text-[9px] transition-transform ${
+            className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 ${chevronColor} transition-transform ${
               open ? "rotate-180" : ""
             }`}
           >
-            ▾
+            <ChevronDown size={14} />
           </span>
         </button>
 
@@ -203,29 +205,11 @@ export default function InstitutionalSelect({
                   aria-selected={isSelected}
                   onMouseEnter={() => setActiveIdx(i)}
                   onClick={() => commit(o.value)}
-                  className={`relative ${textSize} font-sans ${padding} cursor-pointer border-b last:border-b-0 ${dividerColor} ${itemHover} ${
-                    isActive ? itemActive : ""
+                  className={`relative ${textSize} font-sans ${padding} cursor-pointer border-b last:border-b-0 ${dividerColor} ${
+                    isSelected ? itemSelected : `${itemHover} ${isActive ? itemActive : ""}`
                   }`}
                 >
-                  <span className="flex items-center gap-2">
-                    <span
-                      aria-hidden
-                      className={`inline-block w-[5px] h-[5px] rounded-full ${
-                        isSelected
-                          ? isDark
-                            ? "bg-mna-white"
-                            : "bg-ink"
-                          : "bg-transparent"
-                      }`}
-                    />
-                    <span
-                      className={`truncate ${
-                        isSelected ? "" : itemMuted
-                      }`}
-                    >
-                      {o.label}
-                    </span>
-                  </span>
+                  <span className="block truncate">{o.label}</span>
                 </li>
               );
             })}

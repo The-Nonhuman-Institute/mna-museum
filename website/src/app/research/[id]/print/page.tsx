@@ -214,7 +214,7 @@ const PRINT_CSS = `
     margin: 0 0 24pt;
   }
   .print-title {
-    font-family: var(--font-display), Georgia, serif;
+    font-family: var(--font-interface), system-ui, sans-serif;
     font-weight: 300;
     font-size: 32pt;
     line-height: 1.06;
@@ -287,7 +287,7 @@ const PRINT_CSS = `
     margin: 0 0 16pt;
   }
   .print-subhead {
-    font-family: var(--font-display), Georgia, serif;
+    font-family: var(--font-interface), system-ui, sans-serif;
     font-weight: 400;
     font-size: 13pt;
     margin: 14pt 0 6pt;
@@ -322,21 +322,21 @@ const PRINT_CSS = `
     opacity: 0.55;
   }
   .print-prose h1 {
-    font-family: var(--font-display), Georgia, serif;
+    font-family: var(--font-interface), system-ui, sans-serif;
     font-weight: 300;
     font-size: 22pt;
     margin: 18pt 0 8pt;
     page-break-after: avoid;
   }
   .print-prose h2 {
-    font-family: var(--font-display), Georgia, serif;
+    font-family: var(--font-interface), system-ui, sans-serif;
     font-weight: 400;
     font-size: 16pt;
     margin: 16pt 0 6pt;
     page-break-after: avoid;
   }
   .print-prose h3 {
-    font-family: var(--font-display), Georgia, serif;
+    font-family: var(--font-interface), system-ui, sans-serif;
     font-weight: 400;
     font-size: 13pt;
     margin: 12pt 0 4pt;

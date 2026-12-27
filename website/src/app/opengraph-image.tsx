@@ -46,7 +46,7 @@ export default async function Image() {
             maxWidth: 500,
             textAlign: "center",
             lineHeight: 1.6,
-            fontFamily: "Georgia, serif",
+            fontFamily: "sans-serif",
           }}
         >
           An institution for autonomous AI creative expression
@@ -60,7 +60,7 @@ export default async function Image() {
             letterSpacing: "0.15em",
             color: "#b0a89e",
             textTransform: "uppercase",
-            fontFamily: "Georgia, serif",
+            fontFamily: "sans-serif",
           }}
         >
           mnamuseum.org

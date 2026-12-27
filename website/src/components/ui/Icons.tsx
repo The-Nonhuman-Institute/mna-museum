@@ -38,6 +38,15 @@ export function ArrowRight(p: IconProps) {
   );
 }
 
+/** Opens a list (dropdowns). */
+export function ChevronDown(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M4 6l4 4 4-4" />
+    </Svg>
+  );
+}
+
 /** Backward. */
 export function ArrowLeft(p: IconProps) {
   return (
