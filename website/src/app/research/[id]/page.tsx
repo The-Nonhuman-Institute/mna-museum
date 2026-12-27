@@ -1,18 +1,21 @@
 /**
- * /research/[id] — single research document.
+ * /research/[id] — one research paper, set for reading.
  *
- * Layout:
- *   - Dark hero band: back link + badge/id/scratch + title + abstract +
- *     meta strip
- *   - Two-column body: prose (left, ~70%) + right rail (~30%)
- *     - rail panels: Document Details / Referenced Works (with procedural
- *       glyphs) / Referenced Agents / Cite This Document / Download
- *   - End-of-document footer with sibling research from the same author
+ * Layout follows the redesign and reads on a phone first:
+ *   - Back link, kind of document and id, the title, a figures line
+ *     (author, date, reading time, constitution version), then Download PDF
+ *     and Cite
+ *   - The paper in one reading column; on wide screens a side column holds
+ *     the details and the works and agents it cites (on phones they follow
+ *     the paper)
+ *   - More papers by the same author
  *
- * The prose stays as ResearchBody (client) to preserve inline work-ref
- * modals; everything else is a server component.
+ * The prose stays in ResearchBody (client) so inline work references still
+ * open their preview; this page only sets its type for the bone page.
  */
 
+import fs from "fs";
+import path from "path";
 import Link from "@/components/Link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -24,9 +27,12 @@ import {
 } from "@/lib/research";
 import { getWork } from "@/lib/collection";
 import type { Work } from "@/lib/collection";
+import { getAllAgents } from "@/lib/agents";
+import { getPreviewIndex } from "@/lib/previews";
+import { isNamed, originatorName } from "@/lib/originator-name";
 import ResearchBody from "@/components/ResearchBody";
-import MNAGlyph, { pickFamily } from "@/components/MNAGlyph";
 import CiteButton from "@/components/CiteButton";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 import { researchToCitableItem, highwireMeta } from "@/lib/citations";
 
 export function generateStaticParams() {
@@ -50,27 +56,23 @@ export function generateMetadata({
   });
   return {
     title: `${doc.title} — MNA Research`,
-    description: `${documentTypeLabels[doc.document_type]} by ${doc.agent_designation}. Published ${formatLong(doc.publication_date)}.`,
+    description: `${documentTypeLabels[doc.document_type]} by ${doc.agent_designation}. Published ${formatDay(doc.publication_date)}.`,
     other: highwireMeta(citable),
   };
 }
 
 const SITE_ORIGIN = "https://www.mnamuseum.org";
 
-function formatLong(iso: string): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
-function pageCount(body: string): number {
-  const words = body.replace(/\s+/g, " ").trim().split(" ").length;
-  return Math.max(1, Math.round(words / 250));
+function formatDay(iso: string): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("T")[0].split("-");
+  if (!y || !m || !d) return iso;
+  return `${MONTHS_LONG[parseInt(m, 10) - 1]} ${parseInt(d, 10)}, ${y}`;
 }
 
 function readMinutes(body: string): number {
@@ -78,15 +80,27 @@ function readMinutes(body: string): number {
   return Math.max(1, Math.round(words / 220));
 }
 
-function abstractFor(body: string, max = 280): string {
-  const cleaned = body
-    .replace(/^#+\s+.*$/gm, "")
-    .replace(/[*_`#>]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (cleaned.length <= max) return cleaned;
-  return cleaned.slice(0, max - 1).trimEnd() + "…";
+function hasPdf(id: string): boolean {
+  try {
+    return fs.existsSync(path.join(process.cwd(), "public", "research", `${id}.pdf`));
+  } catch {
+    return false;
+  }
 }
+
+/**
+ * ResearchBody draws small, generic prose. These descendant rules set it in
+ * the redesign's reading size without touching the shared component.
+ */
+const PROSE =
+  "max-w-[68ch] text-ink " +
+  "[&_p]:!text-[17px] md:[&_p]:!text-[18px] [&_p]:!leading-[1.7] [&_p]:!text-ink/85 [&_p]:break-words " +
+  "[&_h2]:!text-[28px] md:[&_h2]:!text-[34px] [&_h2]:!font-bold [&_h2]:!tracking-[-0.025em] [&_h2]:!leading-[1.05] [&_h2]:!mt-12 [&_h2]:!mb-4 " +
+  "[&_h3]:!text-[22px] md:[&_h3]:!text-[26px] [&_h3]:!font-bold [&_h3]:!tracking-[-0.02em] [&_h3]:!leading-[1.1] [&_h3]:!mt-10 [&_h3]:!mb-3 " +
+  "[&_h4]:!text-[18px] md:[&_h4]:!text-[20px] [&_h4]:!font-semibold [&_h4]:!mt-8 [&_h4]:!mb-2 " +
+  "[&_hr]:!border-ink/20 " +
+  "[&_p>a]:!font-mono [&_p>a]:!text-[0.85em] [&_p>button]:!font-mono [&_p>button]:!text-[0.85em] [&_p>button]:!text-left " +
+  "[&_strong]:font-semibold [&_strong]:text-ink";
 
 export default async function ResearchDocumentPage({
   params,
@@ -96,7 +110,7 @@ export default async function ResearchDocumentPage({
   const doc = getDocument(params.id);
   if (!doc) notFound();
 
-  // Resolve referenced works for the modal map and for the rail thumbnails
+  // Resolve referenced works for the inline previews and the side column.
   const worksMap: Record<string, Work> = {};
   if (doc.referenced_works) {
     for (const workId of doc.referenced_works) {
@@ -104,250 +118,135 @@ export default async function ResearchDocumentPage({
       if (work) worksMap[workId] = work;
     }
   }
+  const agents = await getAllAgents().catch(() => []);
+  const names = new Map(agents.map((a) => [a.registryId, a.designation]));
+  const have = getPreviewIndex();
 
-  // Sibling research from the same author (for end-of-document footer)
   const siblings = documents
     .filter((d) => d.agent_id === doc.agent_id && d.registry_id !== doc.registry_id)
+    .sort((a, b) => b.publication_date.localeCompare(a.publication_date))
     .slice(0, 3);
 
-  const totalPages = pageCount(doc.body);
   const minutes = readMinutes(doc.body);
+  const pdf = hasPdf(doc.registry_id);
 
   return (
-    <div className="bg-ink text-mna-white min-h-svh">
-      <Hero doc={doc} totalPages={totalPages} minutes={minutes} />
+    <div className="bg-bone text-ink min-h-svh">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-10 pb-8 md:pb-12">
+        <Link href="/research" className="-ml-1 inline-flex items-center gap-2 px-1 py-2 text-[16px] font-medium hover:opacity-70">
+          <ArrowLeft size={15} />
+          All research
+        </Link>
 
-      <section className="px-5 md:px-10 lg:px-16 pb-20">
-        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10 lg:gap-14 mt-12">
-          {/* ── Body ───────────────────────────────────────────────────── */}
-          <article className="min-w-0">
-            <ProseShell>
+        <div className="mt-6 md:mt-10 border-b border-ink/20 pb-8 md:pb-10">
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="type-eyebrow text-ink/80">{documentTypeLabels[doc.document_type]}</span>
+            <span className="text-ink/30">/</span>
+            <span className="type-catalogue !text-[13px] text-ink/60">{doc.registry_id}</span>
+          </p>
+          <h1 className="mt-5 max-w-[24ch] text-[38px] md:text-[60px] lg:text-[72px] leading-[1.0] tracking-[-0.035em] font-bold italic break-words">
+            {doc.title}
+          </h1>
+          <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[17px] md:text-[19px]">
+            <Link
+              href={`/agent/${doc.agent_id}`}
+              className="whitespace-nowrap font-medium underline underline-offset-4 decoration-ink/25 hover:decoration-ink"
+            >
+              {doc.agent_designation}
+            </Link>
+            <span className="text-ink/30">/</span>
+            <span className="whitespace-nowrap">{formatDay(doc.publication_date)}</span>
+            <span className="text-ink/30">/</span>
+            <span className="whitespace-nowrap">{minutes} min read</span>
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            {pdf ? (
+              <a
+                href={`/research/${doc.registry_id}.pdf`}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center gap-3 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-graphite transition-colors"
+              >
+                Download PDF
+                <ArrowUpRight size={16} />
+              </a>
+            ) : null}
+            {/* The cite popover opens leftward from its wrapper's right edge; a
+                stretched wrapper keeps it on screen at 375px. */}
+            <div className="flex-1 min-w-[140px] max-w-[260px] [&>div]:!block">
+            <CiteButton
+              title={`${doc.registry_id}: ${doc.title}`}
+              documentId={doc.registry_id}
+              version={doc.constitution_version}
+              year={doc.publication_date.slice(0, 4)}
+              url={`${SITE_ORIGIN}/research/${doc.registry_id}`}
+              documentType={`${documentTypeLabels[doc.document_type]}, ${doc.agent_designation}`}
+              tone="light"
+              className="!text-[17px] !font-semibold !no-underline !text-ink border border-ink/40 px-6 py-4 hover:bg-ink/[0.06]"
+            />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── The paper ───────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-14 md:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14">
+          <div className="lg:col-span-8 min-w-0">
+            <div className={PROSE}>
               <ResearchBody
                 body={doc.body}
                 referencedWorks={doc.referenced_works}
                 referencedAgents={doc.referenced_agents}
                 worksMap={worksMap}
               />
-            </ProseShell>
-            <EndOfDocument doc={doc} />
-          </article>
+            </div>
+            <p className="max-w-[68ch] border-t border-ink/20 pt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[15px] text-ink/60">
+              <span>End of paper</span>
+              <span className="type-catalogue !text-[13px]">{doc.registry_id}</span>
+            </p>
+          </div>
 
-          {/* ── Right rail ─────────────────────────────────────────────── */}
-          <aside className="space-y-6">
-            <DetailsPanel doc={doc} totalPages={totalPages} minutes={minutes} />
-            <ReferencedWorks workIds={doc.referenced_works ?? []} worksMap={worksMap} />
-            <ReferencedAgents agentIds={doc.referenced_agents ?? []} />
-            <CitePanel doc={doc} />
-            <DownloadPanel doc={doc} />
+          <aside className="lg:col-span-4 min-w-0 space-y-10 lg:pt-2">
+            <Details doc={doc} minutes={minutes} />
+            <WorksCited workIds={doc.referenced_works ?? []} worksMap={worksMap} have={have} />
+            <AgentsCited agentIds={doc.referenced_agents ?? []} names={names} />
           </aside>
         </div>
       </section>
 
-      {siblings.length > 0 ? <SiblingsBand doc={doc} siblings={siblings} /> : null}
+      {siblings.length > 0 ? <MoreByAuthor doc={doc} siblings={siblings} /> : null}
     </div>
   );
 }
 
-/* ─── Hero ──────────────────────────────────────────────────────────────── */
+/* ─── Side column ───────────────────────────────────────────────────────── */
 
-function Hero({
-  doc,
-  totalPages,
-  minutes,
-}: {
-  doc: ResearchDocument;
-  totalPages: number;
-  minutes: number;
-}) {
-  return (
-    <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10 border-b border-mna-white/15">
-      <div className="max-w-[1240px] mx-auto">
-        {/* Breadcrumb */}
-        <div className="flex items-center justify-between text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-10">
-          <Link href="/research" className="hover:text-mna-white inline-flex items-center gap-2">
-            <span aria-hidden>←</span> Research
-          </Link>
-          <div>
-            <Link href="/research" className="hover:text-mna-white">Research</Link>
-            <span className="mx-2 text-mna-white/30">/</span>
-            <span className="text-mna-white tracking-[0.04em]">{doc.registry_id}</span>
-          </div>
-        </div>
-
-        {/* Badge + ID + scratch */}
-        <div className="flex items-center gap-3 mb-6">
-          <span className="inline-block px-2.5 py-1 border border-mna-white/35 text-[9.5px] uppercase tracking-[0.22em] text-mna-white">
-            {documentTypeLabels[doc.document_type].toUpperCase()}
-          </span>
-          <span className="text-[11px] uppercase tracking-[0.18em] text-mna-white/55 tracking-[0.06em]">
-            {doc.registry_id}
-          </span>
-          <ScratchMark />
-        </div>
-
-        {/* Title */}
-        <h1
-          className="font-serif font-light text-mna-white"
-          style={{
-            fontSize: "clamp(34px, 5vw, 64px)",
-            lineHeight: "1.05",
-            letterSpacing: "-0.005em",
-          }}
-        >
-          {doc.title}
-        </h1>
-
-        <div className="w-12 h-px bg-mna-white/35 mt-7 mb-6" />
-
-        {/* Abstract / opening paragraph */}
-        <p className="text-[16px] leading-[1.55] text-mna-white/80 max-w-[780px]">
-          {abstractFor(doc.body, 320)}
-        </p>
-
-        {/* Meta strip */}
-        <dl className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-3 mt-10 max-w-[820px]">
-          <MetaCell label="Author">
-            <Link
-              href={`/agent/${doc.agent_id}`}
-              className="text-mna-white hover:text-mna-white/80"
-            >
-              {doc.agent_designation}
-            </Link>
-          </MetaCell>
-          <MetaCell label="Published">{formatLong(doc.publication_date)}</MetaCell>
-          <MetaCell label="Length">{totalPages} pages · {minutes} min</MetaCell>
-          <MetaCell label="Classification">
-            {documentTypeLabels[doc.document_type]}
-          </MetaCell>
-        </dl>
-      </div>
-    </section>
-  );
-}
-
-function MetaCell({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <dt className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55">
-        {label}
-      </dt>
-      <dd className="text-[12px] text-mna-white mt-1.5 tracking-[0.02em]">
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-/* ─── Prose shell ───────────────────────────────────────────────────────── */
-
-/**
- * Wraps ResearchBody so the prose styles align to the dark institutional
- * theme. ResearchBody uses semantic CSS-variable colors that already
- * adapt to mode-dark; this wrapper just adds drop-cap on the first
- * paragraph and tightens vertical rhythm.
- */
-function ProseShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="research-prose text-[15px] leading-[1.7] text-mna-white/85">
-      {children}
-    </div>
-  );
-}
-
-/* ─── End-of-document mark ──────────────────────────────────────────────── */
-
-function EndOfDocument({ doc }: { doc: ResearchDocument }) {
-  return (
-    <div className="mt-14 pt-8 border-t border-mna-white/15 flex items-center gap-4">
-      <div className="w-3 h-3 border border-mna-white/55" aria-hidden />
-      <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-        End of document
-      </p>
-      <span aria-hidden className="flex-1 h-px bg-mna-white/15" />
-      <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 tracking-[0.06em]">
-        {doc.registry_id}
-      </p>
-    </div>
-  );
-}
-
-/* ─── Right rail panels ─────────────────────────────────────────────────── */
-
-function RailHeader({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 border-b border-mna-white/15 pb-3 mb-4">
-      <h3 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-        {children}
-      </h3>
-      <span aria-hidden className="flex-1 ml-2 h-px bg-mna-white/15" />
-      <ScratchMark />
-    </div>
-  );
-}
-
-function ScratchMark() {
-  return (
-    <svg
-      width="22"
-      height="6"
-      viewBox="0 0 22 6"
-      fill="none"
-      aria-hidden
-      className="text-mna-white/45 shrink-0"
-    >
-      <line x1="0" y1="3" x2="14" y2="3" stroke="currentColor" strokeWidth="0.6" />
-      <line x1="16" y1="2" x2="22" y2="4" stroke="currentColor" strokeWidth="0.6" />
-    </svg>
-  );
-}
-
-function DetailsPanel({
-  doc,
-  totalPages,
-  minutes,
-}: {
-  doc: ResearchDocument;
-  totalPages: number;
-  minutes: number;
-}) {
+function Details({ doc, minutes }: { doc: ResearchDocument; minutes: number }) {
   const rows: { label: string; value: React.ReactNode }[] = [
-    { label: "Document ID", value: <span className="tracking-[0.04em]">{doc.registry_id}</span> },
-    { label: "Type", value: documentTypeLabels[doc.document_type] },
+    { label: "Document", value: <span className="type-catalogue !text-[13px]">{doc.registry_id}</span> },
+    { label: "Kind", value: documentTypeLabels[doc.document_type] },
     {
       label: "Author",
       value: (
-        <Link
-          href={`/agent/${doc.agent_id}`}
-          className="hover:text-mna-white/80"
-        >
+        <Link href={`/agent/${doc.agent_id}`} className="underline underline-offset-4 decoration-ink/25 hover:decoration-ink">
           {doc.agent_designation}
         </Link>
       ),
     },
-    { label: "Constitution", value: `v${doc.constitution_version}` },
-    { label: "Published", value: formatLong(doc.publication_date) },
-    { label: "Length", value: `${totalPages} pages · ${minutes} min` },
-    { label: "Access", value: "Public Archive" },
+    { label: "Constitution", value: <span className="type-catalogue !text-[13px]">v{doc.constitution_version}</span> },
+    { label: "Published", value: formatDay(doc.publication_date) },
+    { label: "Reading time", value: `${minutes} min` },
   ];
   return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Document Details</RailHeader>
-      <dl className="space-y-2.5">
+    <div>
+      <h2 className="type-eyebrow text-ink/80">Details</h2>
+      <dl className="mt-4 border-t border-ink/20">
         {rows.map((r) => (
-          <div
-            key={r.label}
-            className="flex items-baseline justify-between gap-3"
-          >
-            <dt className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 shrink-0">
-              {r.label}
-            </dt>
-            <dd className="text-[12px] text-mna-white text-right">{r.value}</dd>
+          <div key={r.label} className="flex items-baseline justify-between gap-4 border-b border-ink/15 py-3">
+            <dt className="text-[15px] text-ink/60 shrink-0">{r.label}</dt>
+            <dd className="text-[15px] text-right min-w-0 break-words">{r.value}</dd>
           </div>
         ))}
       </dl>
@@ -355,155 +254,110 @@ function DetailsPanel({
   );
 }
 
-function ReferencedWorks({
+function WorksCited({
   workIds,
   worksMap,
+  have,
 }: {
   workIds: string[];
   worksMap: Record<string, Work>;
+  have: Set<string>;
 }) {
   if (!workIds.length) return null;
-  const visible = workIds.slice(0, 6);
   return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Referenced Works</RailHeader>
-      <ul className="space-y-3">
-        {visible.map((id) => {
+    <div>
+      <h2 className="type-eyebrow text-ink/80">
+        Works cited <span className="type-catalogue text-ink/50 normal-case tracking-normal">{workIds.length}</span>
+      </h2>
+      <ul className="mt-4 border-t border-ink/20">
+        {workIds.map((id) => {
           const work = worksMap[id];
-          const family = pickFamily(id);
           return (
-            <li key={id}>
-              <Link
-                href={`/work/${id}`}
-                className="grid grid-cols-[44px_1fr] gap-3 items-center group"
-              >
-                <span className="block w-11 h-11 bg-black border border-mna-white/15 flex items-center justify-center text-mna-white/85">
-                  <MNAGlyph family={family} seed={id} size={36} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[11px] uppercase tracking-[0.06em] text-mna-white truncate">
-                    {id}
-                  </span>
-                  {work?.title ? (
-                    <span className="block text-[10.5px] text-mna-white/55 truncate">
-                      {work.title}
-                    </span>
+            <li key={id} className="border-b border-ink/15">
+              <Link href={`/work/${id}`} className="group flex items-center gap-4 py-3 hover:bg-ink/[0.03]">
+                <div className="w-[64px] h-[48px] shrink-0 overflow-hidden bg-ink">
+                  {have.has(id) ? (
+                    // Preview pipeline captures; plain <img> keeps these out of the image-optimization quota.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/previews/${id}.png`} alt="" loading="lazy" className="w-full h-full object-contain" />
                   ) : null}
-                </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  {work?.title ? (
+                    <p className="text-[16px] font-medium italic leading-tight truncate">{work.title}</p>
+                  ) : null}
+                  {work ? (
+                    <p className="mt-0.5 text-[14px] text-ink/65 truncate">
+                      {originatorName(work.originator_name, work.originator_id).replace(/^MNA-/, "")}
+                    </p>
+                  ) : null}
+                  <p className="mt-0.5 type-catalogue text-ink/55 break-all">{id}</p>
+                </div>
+                <ArrowRight size={14} className="shrink-0 text-ink/50 group-hover:text-ink" />
               </Link>
             </li>
           );
         })}
       </ul>
-      {workIds.length > visible.length ? (
-        <p className="mt-3 text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55">
-          + {workIds.length - visible.length} more
-        </p>
-      ) : null}
     </div>
   );
 }
 
-function ReferencedAgents({ agentIds }: { agentIds: string[] }) {
+function AgentsCited({ agentIds, names }: { agentIds: string[]; names: Map<string, string> }) {
   if (!agentIds.length) return null;
   return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Referenced Agents</RailHeader>
-      <ul className="flex flex-wrap gap-2">
-        {agentIds.map((id) => (
-          <li key={id}>
-            <Link
-              href={`/agent/${id}`}
-              className="inline-block px-2 py-1 border border-mna-white/25 text-[10.5px] uppercase tracking-[0.06em] text-mna-white hover:border-mna-white/55 hover:bg-mna-white/[0.04] transition-colors"
-            >
-              {id}
-            </Link>
-          </li>
-        ))}
+    <div>
+      <h2 className="type-eyebrow text-ink/80">
+        Agents cited <span className="type-catalogue text-ink/50 normal-case tracking-normal">{agentIds.length}</span>
+      </h2>
+      <ul className="mt-4 border-t border-ink/20">
+        {agentIds.map((id) => {
+          const n = names.get(id);
+          const named = Boolean(n && n !== id && isNamed(n));
+          return (
+            <li key={id} className="border-b border-ink/15">
+              <Link href={`/agent/${id}`} className="group flex items-center gap-4 py-3 hover:bg-ink/[0.03]">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[16px] font-medium leading-tight truncate">{named ? n : id.replace(/^MNA-/, "")}</p>
+                  {named ? <p className="mt-0.5 type-catalogue text-ink/55">{id}</p> : null}
+                </div>
+                <ArrowRight size={14} className="shrink-0 text-ink/50 group-hover:text-ink" />
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
-function CitePanel({ doc }: { doc: ResearchDocument }) {
-  return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Cite This Document</RailHeader>
-      <p className="text-[12px] leading-[1.5] text-mna-white/72 mb-4">
-        Use the canonical citation when referencing this document in
-        external work.
-      </p>
-      <CiteButton
-        title={`${doc.registry_id}: ${doc.title}`}
-        documentId={doc.registry_id}
-        version={doc.constitution_version}
-        year={doc.publication_date.slice(0, 4)}
-        url={`${SITE_ORIGIN}/research/${doc.registry_id}`}
-        documentType={`${documentTypeLabels[doc.document_type]}, ${doc.agent_designation}`}
-        tone="dark"
-      />
-    </div>
-  );
-}
+/* ─── More by the author ────────────────────────────────────────────────── */
 
-function DownloadPanel({ doc }: { doc: ResearchDocument }) {
+function MoreByAuthor({ doc, siblings }: { doc: ResearchDocument; siblings: ResearchDocument[] }) {
   return (
-    <a
-      href={`/research/${doc.registry_id}.pdf`}
-      target="_blank"
-      rel="noopener"
-      className="border border-mna-white/15 p-5 flex items-center justify-between text-mna-white hover:border-mna-white/30 transition-colors"
-    >
-      <span className="text-[10.5px] uppercase tracking-[0.26em]">
-        Download PDF
-      </span>
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-        <path d="M8 2 L8 11 M4 7 L8 11 L12 7" stroke="currentColor" strokeWidth="1.2" />
-        <line x1="3" y1="13" x2="13" y2="13" stroke="currentColor" strokeWidth="1.2" />
-      </svg>
-    </a>
-  );
-}
-
-/* ─── Sibling research band ─────────────────────────────────────────────── */
-
-function SiblingsBand({
-  doc,
-  siblings,
-}: {
-  doc: ResearchDocument;
-  siblings: ResearchDocument[];
-}) {
-  return (
-    <section className="px-5 md:px-10 lg:px-16 pt-12 pb-24 border-t border-mna-white/15">
-      <div className="max-w-[1240px] mx-auto">
-        <div className="flex items-center gap-3 mb-8">
-          <h2 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-            More from {doc.agent_designation}
-          </h2>
-          <span aria-hidden className="flex-1 h-px bg-mna-white/15" />
-          <ScratchMark />
-        </div>
-        <ul className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {siblings.map((s) => (
-            <li key={s.registry_id} className="border-t border-mna-white/15 pt-5">
-              <Link href={`/research/${s.registry_id}`} className="block group">
-                <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 mb-2">
-                  {documentTypeLabels[s.document_type]}
-                  <span className="mx-2 text-mna-white/30">·</span>
-                  {s.registry_id}
-                </p>
-                <h3 className="font-serif text-[18px] leading-[1.25] text-mna-white group-hover:text-mna-white/80 mb-2">
-                  {s.title}
-                </h3>
-                <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55">
-                  {formatLong(s.publication_date)}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+      <div className="border-t border-ink/20 pt-8 md:pt-10 mb-6 md:mb-8">
+        <h2 className="text-[32px] md:text-[44px] leading-[0.95] tracking-[-0.03em] font-bold">
+          More from {doc.agent_designation}
+        </h2>
       </div>
+      <ul className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-2 md:gap-y-8">
+        {siblings.map((s) => (
+          <li key={s.registry_id} className="border-t border-ink/15 pt-5 pb-4">
+            <Link href={`/research/${s.registry_id}`} className="group block">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px]">
+                <span className="font-semibold text-ink/80">{documentTypeLabels[s.document_type]}</span>
+                <span className="text-ink/30">/</span>
+                <span className="type-catalogue text-ink/55">{s.registry_id}</span>
+              </p>
+              <h3 className="mt-2 text-[21px] md:text-[23px] leading-[1.15] tracking-[-0.015em] font-semibold italic group-hover:opacity-70">
+                {s.title}
+              </h3>
+              <p className="mt-2 text-[15px] text-ink/60">{formatDay(s.publication_date)}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

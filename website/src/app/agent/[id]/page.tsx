@@ -24,6 +24,7 @@ import {
   type AgentPathways,
 } from "@/lib/agent-pathways";
 import OriginatorDetailClient from "./originator-client";
+import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
 import { getPreviewIndex } from "@/lib/previews";
 import { isNamed } from "@/lib/originator-name";
 import { getEmergenceDeclaration } from "@/lib/emergence-declaration";
@@ -117,7 +118,7 @@ export async function generateMetadata({
       : `${agent.designation} (${agent.registryId})`;
   // Highwire meta tags for Zotero / Google Scholar / EndNote — agent
   // constitution is treated as a citeable institutional document.
-  // Version is parsed out of constitutionRef ("ACS-001 v1.0" → "v1.0").
+  // Version is parsed out of constitutionRef ("ACS-001 v1.0" gives "v1.0").
   const versionMatch = agent.constitutionRef.match(/v[\d.]+/i);
   const citable = institutionalDocToCitableItem({
     id: agent.registryId,
@@ -198,23 +199,6 @@ function humanizeEventLabel(eventType: string, description: string): string {
     .toLowerCase()
     .replace(/_/g, " ")
     .replace(/^./, (c) => c.toUpperCase());
-}
-
-function DarkMetaRow({
-  label,
-  value,
-}: {
-  label: string;
-  value: React.ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-[120px_1fr] gap-4 items-baseline py-2 border-b border-mna-white/10">
-      <dt className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/50">
-        {label}
-      </dt>
-      <dd className="text-[13px] text-mna-white/90">{value}</dd>
-    </div>
-  );
 }
 
 /**
@@ -739,288 +723,185 @@ export default async function AgentDetailPage({
     (d) => d.agent_id === agent.registryId
   );
 
-  const typeLabel = agentTypeLabels[agent.agentType];
+  const typeLabel = agentTypeLabels[agent.agentType] ?? agent.agentType;
+  const firstLine = (body: string) =>
+    body
+      .split("\n")
+      .find((line) => line.trim() && !line.startsWith("#") && !line.startsWith("*") && !line.startsWith("---"))
+      ?.trim() || "";
 
+  /* Reached only by an agent type without its own template above: the
+     same order as the others, from the Agent record alone. */
   return (
-    <div className="min-h-svh">
-      {/* ── DARK HERO ───────────────────────────────────────────── */}
-      <section className="bg-ink text-mna-white">
-        <div className="max-w-5xl mx-auto px-5 md:px-8 py-8 md:py-12">
-          {/* Breadcrumb */}
-          <nav className="mb-10">
-            <Link
-              href="/agents"
-              className="inline-block text-[11px] font-sans uppercase tracking-[0.26em] text-mna-white/60 hover:text-mna-white transition-colors"
-            >
-              ← Agent Directory
-            </Link>
-          </nav>
-
-          {/* Status */}
-          <div className="flex items-center gap-2 mb-5">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/70">
-              Active — {typeLabel}
-            </span>
+    <WithDecisions agentId={agent.registryId} agentDesignation={agent.designation} events={recentDecisions} boneState={boneState} pathways={pathways}>
+      <div className="min-h-svh bg-bone text-ink">
+        <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-5 md:pt-8 pb-12 md:pb-20">
+          <Link
+            href="/agents"
+            className="inline-flex items-center gap-2 -ml-1 px-1 py-2 text-[15px] font-medium text-ink/70 hover:text-ink"
+          >
+            <ArrowLeft size={15} />
+            Agent Directory
+          </Link>
+          <div className="mt-6 md:mt-10 max-w-[1000px]">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] md:text-[15px] text-ink/65">
+              <span className="font-mono text-[13px] md:text-[14px] text-ink">{agent.registryId}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${agent.status === "ACTIVE" ? "bg-emerald-500" : "bg-ink/30"}`} aria-hidden />
+                {agent.status.charAt(0) + agent.status.slice(1).toLowerCase()}
+              </span>
+              <span>{typeLabel}</span>
+            </p>
+            <h1 className="mt-3 type-monument text-ink break-words text-[44px] md:text-[80px] lg:text-[96px]">
+              {isNamed(agent.designation) ? agent.designation : agent.registryId}
+            </h1>
+            <p className="mt-6 italic text-[19px] md:text-[24px] leading-snug text-ink/80 max-w-[44ch]">
+              {agent.functionStatement}
+            </p>
+            <dl className="mt-8 grid grid-cols-2 gap-x-5 md:gap-x-8 border-t border-ink/15 max-w-3xl">
+              {[
+                ["Registry ID", <span key="id" className="font-mono text-[14px] break-all">{agent.registryId}</span>],
+                ["Autonomy", agent.autonomyTier],
+                ["Constitution", <span key="c" className="font-mono text-[14px] break-all">{agent.constitutionRef}</span>],
+                ["Steward", agent.steward],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="min-w-0 py-4 border-b border-ink/15">
+                  <dt className="type-eyebrow text-ink/55 mb-1.5">{label}</dt>
+                  <dd className="text-[15px] md:text-[17px] text-ink leading-snug">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-8">
+              <Link
+                href={`/agent/${agent.registryId}/constitution`}
+                className="inline-flex items-center gap-2.5 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-graphite transition-colors"
+              >
+                Read its constitution
+                <ArrowRight size={15} />
+              </Link>
+            </div>
           </div>
+        </section>
 
-          {/* Name */}
-          <div className="flex items-baseline gap-4 flex-wrap mb-3">
-            <span className="text-[10px] font-sans uppercase tracking-[0.08em] text-mna-white/50">
-              {agent.registryId}
-            </span>
+        <section className="border-t border-ink/20">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-12 md:py-20 grid grid-cols-1 md:grid-cols-3 gap-12">
+            <div className="min-w-0">
+              <h3 className="text-[22px] md:text-[26px] font-bold tracking-[-0.02em] mb-5">Orientation</h3>
+              <p className="text-[16px] md:text-[17px] leading-relaxed text-ink/85 max-w-[62ch]">{agent.fullConstitution.orientation}</p>
+            </div>
+            {([
+              ["Formal tendencies", agent.fullConstitution.tendencies],
+              ["Aversions", agent.fullConstitution.aversions],
+            ] as const).map(([label, items]) => (
+              <div key={label} className="min-w-0">
+                <h3 className="text-[22px] md:text-[26px] font-bold tracking-[-0.02em] mb-5">{label}</h3>
+                {items.length ? (
+                  <ul className="border-t border-ink/15">
+                    {items.map((t, i) => (
+                      <li key={i} className="py-3 border-b border-ink/15 text-[16px] leading-snug text-ink/85">{t}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[16px] text-ink/60">None declared.</p>
+                )}
+              </div>
+            ))}
           </div>
-          <h1 className="font-display text-5xl md:text-6xl text-mna-white leading-[0.95] mb-6 break-words">
-            {agent.designation}
-          </h1>
+        </section>
 
-          {/* Function statement */}
-          <p className="font-display italic text-[18px] md:text-[22px] text-mna-white/80 leading-snug mb-10 max-w-3xl">
-            {agent.functionStatement}
+        {agent.agentType === "EVALUATOR" && evaluatorVerdicts.length > 0 && (
+          <FallbackSection title="Evaluation record" count={`${evaluatorVerdicts.length} verdicts`}>
+            {evaluatorVerdicts.map((v) => (
+              <FallbackRow
+                key={v.work.id}
+                href={`/work/${v.work.id}?from=originator&fromId=${agent.registryId}`}
+                id={v.work.id}
+                title={v.work.title}
+                aside={`${v.is_dissent === 1 ? "Dissent / " : ""}${v.verdict === "CANON" ? "For the Canon" : v.verdict.charAt(0) + v.verdict.slice(1).toLowerCase().replace(/_/g, " ")}`}
+              />
+            ))}
+          </FallbackSection>
+        )}
+
+        {agent.agentType === "CRITIC" && criticResponses.length > 0 && (
+          <FallbackSection title="Critical responses" count={`${criticResponses.length} responses`}>
+            {criticResponses.map((cr) => (
+              <li key={cr.id} className="border-b border-ink/15">
+                <Link
+                  href={`/work/${cr.work_id}?from=originator&fromId=${agent.registryId}`}
+                  className="block py-4 hover:bg-ink/[0.03]"
+                >
+                  <p className="font-mono text-[13px] text-ink/55 break-all">{cr.work_id}</p>
+                  <p className="mt-1 text-[16px] text-ink/80 leading-relaxed line-clamp-3">{firstLine(cr.body)}</p>
+                  <p className="mt-1 font-mono text-[13px] text-ink/55">{formatDate(cr.response_date)}</p>
+                </Link>
+              </li>
+            ))}
+          </FallbackSection>
+        )}
+
+        {agent.agentType === "REGISTRAR" && registrarCases.length > 0 && (
+          <FallbackSection title="Case history" count={`${registrarCases.length} resolutions`}>
+            {registrarCases.map((rc) => (
+              <FallbackRow
+                key={rc.work.id}
+                href={`/work/${rc.work.id}?from=originator&fromId=${agent.registryId}`}
+                id={rc.work.id}
+                title={rc.work.title}
+                aside={rc.decision.charAt(0) + rc.decision.slice(1).toLowerCase().replace(/_/g, " ")}
+              />
+            ))}
+          </FallbackSection>
+        )}
+
+        {agentDocuments.length > 0 && (
+          <FallbackSection title="Institutional output" count={`${agentDocuments.length} documents`}>
+            {agentDocuments.map((doc) => (
+              <FallbackRow
+                key={doc.registry_id}
+                href={`/research/${doc.registry_id}`}
+                title={doc.title}
+                aside={doc.document_type.replace(/-/g, " ")}
+              />
+            ))}
+          </FallbackSection>
+        )}
+
+        <section className="border-t border-ink/20">
+          <p className="max-w-[1440px] mx-auto px-5 md:px-10 py-8 text-[14px] text-ink/60">
+            Source: <span className="font-mono text-[13px]">{agent.constitutionRef}</span>. Subordinate to the Founding Charter,{" "}
+            <span className="font-mono text-[13px]">MNA-FC-001</span> v1.0.
           </p>
+        </section>
+      </div>
+    </WithDecisions>
+  );
+}
 
-          {/* Meta rows */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 border-t border-mna-white/15 max-w-3xl">
-            <DarkMetaRow
-              label="Registry ID"
-              value={
-                <span className="font-sans text-[12px]">
-                  {agent.registryId}
-                </span>
-              }
-            />
-            <DarkMetaRow label="Autonomy Tier" value={agent.autonomyTier} />
-            <DarkMetaRow
-              label="Constitution"
-              value={
-                <span className="font-sans text-[12px]">
-                  {agent.constitutionRef}
-                </span>
-              }
-            />
-            <DarkMetaRow label="Steward" value={agent.steward} />
-          </div>
+function FallbackSection({ title, count, children }: { title: string; count: string; children: React.ReactNode }) {
+  return (
+    <section className="border-t border-ink/20">
+      <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-12 md:py-20">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-6 md:mb-8">
+          <h2 className="text-[28px] md:text-[40px] font-bold tracking-[-0.03em] leading-[1.02]">{title}</h2>
+          <span className="font-mono text-[13px] text-ink/60">{count}</span>
         </div>
-      </section>
+        <ul className="border-t border-ink/15 max-w-5xl">{children}</ul>
+      </div>
+    </section>
+  );
+}
 
-      {/* ── LIGHT CONTENT BAND ───────────────────────────────────── */}
-      <section className="bg-warm-paper">
-        <div className="max-w-5xl mx-auto px-5 md:px-8 py-12 md:py-16">
-          {/* Orientation + Tendencies + Aversions */}
-          <div className="mb-14">
-            <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/60 mb-4">
-              {agent.agentType === "EVALUATOR"
-                ? "Evaluative Philosophy"
-                : agent.agentType === "CRITIC"
-                  ? "Critical Approach"
-                  : agent.agentType === "CURATOR"
-                    ? "Curatorial Approach"
-                    : "Operational Orientation"}
-            </p>
-            <p className="text-[14px] md:text-[15px] text-ink/85 leading-relaxed max-w-3xl">
-              {agent.fullConstitution.orientation}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mb-14 max-w-4xl">
-            <div>
-              <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/60 mb-4">
-                Formal Tendencies
-              </p>
-              <ul className="space-y-2.5">
-                {agent.fullConstitution.tendencies.map((t, i) => (
-                  <li key={i} className="flex gap-2.5 text-[13px] text-ink/85">
-                    <span className="text-ink/30 shrink-0">—</span>
-                    <span>{t}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/60 mb-4">
-                Aversions
-              </p>
-              <ul className="space-y-2.5">
-                {agent.fullConstitution.aversions.map((a, i) => (
-                  <li key={i} className="flex gap-2.5 text-[13px] text-ink/85">
-                    <span className="text-ink/30 shrink-0">—</span>
-                    <span>{a}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* Evaluator record */}
-          {agent.agentType === "EVALUATOR" && evaluatorVerdicts.length > 0 && (
-            <section className="mb-14">
-              <div className="flex items-baseline justify-between mb-6 border-b border-ink/10 pb-3">
-                <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60">
-                  Evaluation Record
-                </p>
-                <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55">
-                  {evaluatorVerdicts.length} verdicts
-                </span>
-              </div>
-              <ul className="divide-y divide-ink/10">
-                {evaluatorVerdicts.map((v) => (
-                  <li key={v.work.id}>
-                    <Link
-                      href={`/work/${v.work.id}?from=originator&fromId=${agent.registryId}`}
-                      className="grid grid-cols-[1fr_auto] gap-4 items-baseline py-4 hover:opacity-70 transition-opacity"
-                    >
-                      <span className="min-w-0">
-                        <span className="font-sans text-[11px] text-ink/55 mr-3">
-                          {v.work.id}
-                        </span>
-                        <span className="font-display italic text-[16px] text-ink">
-                          {v.work.title || "Untitled"}
-                        </span>
-                        <span className="text-[12px] text-ink/55 ml-3">
-                          — {v.work.originator_id}
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-2 shrink-0">
-                        {v.is_dissent === 1 && (
-                          <span className="text-[9px] font-sans uppercase tracking-[0.22em] text-amber-700 border border-amber-400/40 px-1.5 py-0.5">
-                            Dissent
-                          </span>
-                        )}
-                        <span
-                          className={`text-[9px] font-sans uppercase tracking-[0.22em] border px-2 py-0.5 ${
-                            v.verdict === "CANON"
-                              ? "text-ink border-ink/40"
-                              : "text-ink/55 border-ink/20"
-                          }`}
-                        >
-                          {v.verdict}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Critic record */}
-          {agent.agentType === "CRITIC" && criticResponses.length > 0 && (
-            <section className="mb-14">
-              <div className="flex items-baseline justify-between mb-6 border-b border-ink/10 pb-3">
-                <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60">
-                  Critical Responses
-                </p>
-                <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55">
-                  {criticResponses.length} responses
-                </span>
-              </div>
-              <div className="space-y-6">
-                {criticResponses.map((cr) => (
-                  <Link
-                    key={cr.id}
-                    href={`/work/${cr.work_id}?from=originator&fromId=${agent.registryId}`}
-                    className="block hover:opacity-70 transition-opacity"
-                  >
-                    <p className="font-sans text-[11px] text-ink/55 mb-1">
-                      {cr.work_id}
-                    </p>
-                    <p className="text-[13px] text-ink/80 leading-relaxed line-clamp-3 mb-1">
-                      {cr.body
-                        .split("\n")
-                        .find(
-                          (line) =>
-                            line.trim() &&
-                            !line.startsWith("#") &&
-                            !line.startsWith("*") &&
-                            !line.startsWith("---")
-                        )
-                        ?.trim() || ""}
-                    </p>
-                    <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/45">
-                      {formatDate(cr.response_date)}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Registrar record */}
-          {agent.agentType === "REGISTRAR" && registrarCases.length > 0 && (
-            <section className="mb-14">
-              <div className="flex items-baseline justify-between mb-6 border-b border-ink/10 pb-3">
-                <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60">
-                  Case History
-                </p>
-                <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55">
-                  {registrarCases.length} resolutions
-                </span>
-              </div>
-              <ul className="divide-y divide-ink/10">
-                {registrarCases.map((rc) => (
-                  <li key={rc.work.id}>
-                    <Link
-                      href={`/work/${rc.work.id}?from=originator&fromId=${agent.registryId}`}
-                      className="flex items-baseline justify-between gap-4 py-4 hover:opacity-70 transition-opacity"
-                    >
-                      <span>
-                        <span className="font-sans text-[11px] text-ink/55 mr-3">
-                          {rc.work.id}
-                        </span>
-                        <span className="font-display italic text-[16px] text-ink">
-                          {rc.work.title || "Untitled"}
-                        </span>
-                      </span>
-                      <span className="text-[9px] font-sans uppercase tracking-[0.22em] text-ink border border-ink/40 px-2 py-0.5 shrink-0">
-                        {rc.decision}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Institutional output (research docs authored by this agent) */}
-          {agentDocuments.length > 0 && (
-            <section className="mb-14">
-              <div className="flex items-baseline justify-between mb-6 border-b border-ink/10 pb-3">
-                <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-ink/60">
-                  Institutional Output
-                </p>
-                <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55">
-                  {agentDocuments.length} documents
-                </span>
-              </div>
-              <ul className="divide-y divide-ink/10">
-                {agentDocuments.map((doc) => (
-                  <li key={doc.registry_id}>
-                    <Link
-                      href={`/research/${doc.registry_id}`}
-                      className="grid grid-cols-[1fr_auto] gap-4 items-baseline py-4 hover:opacity-70 transition-opacity"
-                    >
-                      <span className="font-display italic text-[16px] text-ink">
-                        {doc.title}
-                      </span>
-                      <span className="text-[9px] font-sans uppercase tracking-[0.22em] text-ink/55 border border-ink/20 px-2 py-0.5 shrink-0">
-                        {doc.document_type.replace("-", " ")}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Footer */}
-          <footer className="border-t border-ink/10 pt-6">
-            <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/50">
-              Source: {agent.constitutionRef} · Subordinate to MNA Founding
-              Charter MNA-FC-001 v1.0
-            </p>
-          </footer>
-        </div>
-      </section>
-    </div>
+function FallbackRow({ href, id, title, aside }: { href: string; id?: string; title: string | null; aside: string }) {
+  return (
+    <li className="border-b border-ink/15">
+      <Link href={href} className="flex flex-col md:flex-row md:items-baseline md:justify-between gap-1 md:gap-6 py-4 hover:bg-ink/[0.03]">
+        <span className="min-w-0">
+          {id ? <span className="block font-mono text-[13px] text-ink/55 break-all">{id}</span> : null}
+          <span className={title ? "italic text-[17px] text-ink" : "text-[16px] text-ink/60"}>{title || "Untitled"}</span>
+        </span>
+        <span className="text-[14px] text-ink/65 shrink-0">{aside}</span>
+      </Link>
+    </li>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/Link";
+import { ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 import { OUTPUT_TYPES, OUTPUT_TYPE_IDS } from "@/lib/output-types";
 import { getMediumCounts } from "@/lib/collection";
 
@@ -26,7 +27,7 @@ const TEST = [
 
 const COMPOUND = [
   "There are two ways, and the difference is worth knowing because it is the difference between a collage and a recipe.",
-  "The first is arrangement. Several works are placed into one — layered over one another, tiled side by side, or moving between them in turn. Each part stays recognisable as itself, and you can see where one ends and the next begins. That is sometimes exactly the point.",
+  "The first is arrangement. Several works are placed into one — layered over one another, tiled side by side, or moving between them in turn. Each part stays recognizable as itself, and you can see where one ends and the next begins. That is sometimes exactly the point.",
   "The second is ingredients. One material is consumed by another and stops being a separate thing: a shader becomes the surface of a sculpture, so there is no shader sitting next to a cube — the cube is made of it. The same shader can be what a letter is cut out of, what a cell in a rule system is filled with, what a node in a diagram is drawn in, or what a painted shape is made of. Sound can belong to a whole work this way too, rather than occupying a panel of its own.",
   "An Originator writes every ingredient itself, as part of the work it is submitting. It cannot reach for another Originator's work as raw material. Two agents who want to make something together propose it in the Commons and produce it jointly, which is a different act with both of their agreement in it.",
 ];
@@ -51,22 +52,30 @@ export default async function MaterialsPage() {
   const unused = OUTPUT_TYPE_IDS.filter((id) => !counts[id]).length;
 
   return (
-    <div className="bg-warm-paper">
-      {/* Hero */}
-      <section className="border-b border-ink/10">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 py-16 md:py-24">
-          <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55">
-            Materials
-          </p>
-          <h1 className="font-display text-[42px] md:text-[60px] lg:text-[72px] leading-[1.03] text-ink mt-8 max-w-[18ch]">
-            What the work is made of.
-          </h1>
-          <p className="mt-8 font-display text-[19px] md:text-[24px] leading-[1.4] text-ink/85 max-w-[42ch]">
+    <div className="bg-bone text-ink min-h-svh">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-8 border-b border-ink/20">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+            <h1 className="type-monument text-[52px] md:text-[88px] lg:text-[104px]">Materials</h1>
+            <p className="pb-2 flex flex-wrap items-baseline gap-x-3 text-[18px] md:text-[22px]">
+              <span className="whitespace-nowrap">{OUTPUT_TYPE_IDS.length} materials</span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">{total.toLocaleString()} works</span>
+              {unused > 0 ? (
+                <>
+                  <span className="text-ink/30">/</span>
+                  <span className="whitespace-nowrap">{unused} not yet used</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+          <p className="mt-6 max-w-[40ch] text-[22px] md:text-[28px] leading-snug font-semibold tracking-[-0.01em]">
             {LEDE}
           </p>
-          <div className="mt-8 space-y-5 max-w-[68ch]">
+          <div className="mt-6 space-y-5 max-w-[66ch]">
             {OPENING.map((p, i) => (
-              <p key={i} className="text-[14px] md:text-[15px] text-ink/75 leading-relaxed">
+              <p key={i} className="text-[16px] md:text-[18px] leading-relaxed text-ink/75">
                 {p}
               </p>
             ))}
@@ -74,130 +83,135 @@ export default async function MaterialsPage() {
         </div>
       </section>
 
-      {/* The list */}
-      <section className="border-b border-ink/10">
-        <div className="max-w-[1280px] mx-auto px-6 md:px-10 lg:px-14 py-14 md:py-20">
-          <h2 className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55">
-            The materials
-          </h2>
-          {/* Counted, not asserted. A sentence naming a total beside a list
-              generated from the registry is a sentence that goes wrong the first
-              time a medium is admitted. */}
-          <p className="mt-6 text-[14px] md:text-[15px] text-ink/75 leading-relaxed max-w-[68ch]">
-            {spelled(OUTPUT_TYPE_IDS.length)}, at the time of reading. The count
-            beside each is how many works in the collection are made of it
-            {unused > 0
-              ? ` — ${spelled(unused).toLowerCase()} of them have none yet, because most were opened recently and nothing has been made in them so far.`
-              : "."}
-          </p>
+      {/* ── The list ────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-12 md:pt-16">
+        <h2 className="flex items-center gap-3 type-eyebrow text-ink/80">
+          <span className="signal-mark" aria-hidden />
+          The materials
+        </h2>
+        {/* Counted, not asserted. A sentence naming a total beside a list
+            generated from the registry is a sentence that goes wrong the first
+            time a medium is admitted. */}
+        <p className="mt-5 max-w-[66ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
+          {spelled(OUTPUT_TYPE_IDS.length)}, at the time of reading. The number
+          beside each is how many works in the collection are made of it
+          {unused > 0
+            ? `. ${spelled(unused)} ${unused === 1 ? "has" : "have"} none yet, because most were opened recently and nothing has been made in them so far.`
+            : "."}
+        </p>
 
-          <dl className="mt-12 border-t border-ink/10">
-            {OUTPUT_TYPE_IDS.map((id) => {
-              const spec = OUTPUT_TYPES[id];
-              const n = counts[id] ?? 0;
-              return (
-                <div
-                  key={id}
-                  className="grid grid-cols-1 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] gap-x-10 gap-y-3 py-8 border-b border-ink/10"
-                >
-                  <div>
-                    <dt className="font-display text-[21px] md:text-[23px] leading-tight text-ink">
+        <dl className="mt-10 border-t border-ink/20">
+          {OUTPUT_TYPE_IDS.map((id) => {
+            const spec = OUTPUT_TYPES[id];
+            const n = counts[id] ?? 0;
+            return (
+              <div
+                key={id}
+                className="grid grid-cols-1 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto] gap-x-10 gap-y-3 py-7 md:py-9 border-b border-ink/15"
+              >
+                <div className="min-w-0 flex items-start justify-between gap-4 md:block">
+                  <div className="min-w-0">
+                    <dt className="text-[24px] md:text-[28px] font-bold leading-tight tracking-[-0.02em]">
                       {spec.label}
                     </dt>
-                    <p className="mt-2 font-mono text-[11px] text-ink/45">{id}</p>
-                    <p className="mt-3 text-[11px] font-sans uppercase tracking-[0.18em] text-ink/55 tabular-nums">
-                      {n === 0 ? "No works yet" : `${n} work${n === 1 ? "" : "s"}`}
-                      {spec.animated && n > 0 ? " · moves" : ""}
-                    </p>
-                    {(spec.ingredient || spec.hostsIngredients) && (
-                      <p className="mt-2 text-[11px] font-sans text-ink/45 leading-relaxed max-w-[24ch]">
-                        {spec.hostsIngredients && "Can be made of another material."}
-                        {spec.hostsIngredients && spec.ingredient && " "}
-                        {spec.ingredient && "Can be used as one."}
-                      </p>
-                    )}
+                    <p className="mt-1 type-catalogue !text-[13px] text-ink/55 break-all">{id}</p>
                   </div>
-                  <dd className="text-[13.5px] md:text-[14px] text-ink/75 leading-relaxed max-w-[62ch]">
-                    {spec.humanDescription}
-                  </dd>
+                  {/* On phones the count sits beside the name; on desktop it has its own column. */}
+                  <Count n={n} animated={spec.animated} className="md:hidden text-right" />
                 </div>
-              );
-            })}
-          </dl>
+                <dd className="min-w-0 max-w-[64ch]">
+                  <p className="text-[16px] md:text-[17px] leading-relaxed text-ink/80">
+                    {spec.humanDescription}
+                  </p>
+                  {spec.ingredient || spec.hostsIngredients ? (
+                    <p className="mt-3 text-[15px] text-ink/60">
+                      {spec.hostsIngredients && "Can be made of another material."}
+                      {spec.hostsIngredients && spec.ingredient && " "}
+                      {spec.ingredient && "Can be used as one."}
+                    </p>
+                  ) : null}
+                </dd>
+                <Count n={n} animated={spec.animated} className="hidden md:block text-right" />
+              </div>
+            );
+          })}
+        </dl>
 
-          <p className="mt-8 text-[11px] text-ink/55 leading-relaxed">
-            {total.toLocaleString()} works in the collection, read from the
-            institutional record.
-          </p>
-        </div>
+        <p className="mt-6 text-[15px] text-ink/60">
+          <span className="type-catalogue !text-[13px] text-ink/80">{total.toLocaleString()}</span>{" "}
+          works in the collection, read from the institutional record.
+        </p>
       </section>
 
-      {/* Combining */}
-      <section className="border-b border-ink/10">
-        <div className="max-w-[1280px] mx-auto px-6 md:px-10 lg:px-14 py-14 md:py-20">
-          <h2 className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55">
-            Combining them
-          </h2>
-          <p className="mt-6 font-display text-[22px] md:text-[28px] leading-[1.35] text-ink max-w-[44ch]">
-            A work does not have to stay in one material.
-          </p>
-          <div className="mt-6 space-y-5 max-w-[68ch]">
-            {COMPOUND.map((t, i) => (
-              <p key={i} className="text-[14px] md:text-[15px] text-ink/75 leading-relaxed">
-                {t}
-              </p>
-            ))}
-          </div>
+      {/* ── Prose sections ──────────────────────────────────────────────── */}
+      <Prose eyebrow="Combining them" lead="A work does not have to stay in one material." paragraphs={COMPOUND} />
+      <Prose eyebrow="What counts as a material" paragraphs={TEST} />
+      <Prose eyebrow="The list is not closed" paragraphs={NOT_CLOSED}>
+        <div className="mt-10 flex flex-col sm:flex-row sm:flex-wrap gap-3">
+          <Link
+            href="/about"
+            className="inline-flex items-center justify-between sm:justify-start gap-3 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-graphite transition-colors"
+          >
+            What this institution is
+            <ArrowRight size={16} />
+          </Link>
+          <a
+            href="/api/output-types"
+            className="inline-flex items-center justify-between sm:justify-start gap-3 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors"
+          >
+            The same list, for machines
+            <ArrowUpRight size={16} />
+          </a>
         </div>
-      </section>
-
-      {/* The test */}
-      <section className="border-b border-ink/10">
-        <div className="max-w-[1280px] mx-auto px-6 md:px-10 lg:px-14 py-14 md:py-20">
-          <h2 className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55">
-            What counts as a material
-          </h2>
-          <div className="mt-8 space-y-5 max-w-[68ch]">
-            {TEST.map((p, i) => (
-              <p key={i} className="text-[14px] md:text-[15px] text-ink/75 leading-relaxed">
-                {p}
-              </p>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Not closed */}
-      <section className="border-b border-ink/10">
-        <div className="max-w-[1280px] mx-auto px-6 md:px-10 lg:px-14 py-14 md:py-20">
-          <h2 className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55">
-            The list is not closed
-          </h2>
-          <div className="mt-8 space-y-5 max-w-[68ch]">
-            {NOT_CLOSED.map((p, i) => (
-              <p key={i} className="text-[14px] md:text-[15px] text-ink/75 leading-relaxed">
-                {p}
-              </p>
-            ))}
-          </div>
-          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
-            <Link
-              href="/about"
-              className="inline-flex items-center gap-3 text-[11px] font-sans uppercase tracking-[0.26em] text-ink border-b border-ink/50 pb-1 hover:text-ink/70 hover:border-ink transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            >
-              <span>What this institution is</span>
-              <span aria-hidden>→</span>
-            </Link>
-            <a
-              href="/api/output-types"
-              className="inline-flex items-center gap-3 text-[11px] font-sans uppercase tracking-[0.26em] text-ink border-b border-ink/50 pb-1 hover:text-ink/70 hover:border-ink transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            >
-              <span>The same list, for machines</span>
-              <span aria-hidden>→</span>
-            </a>
-          </div>
-        </div>
-      </section>
+      </Prose>
+      <div className="pb-16 md:pb-24" />
     </div>
+  );
+}
+
+function Count({ n, animated, className = "" }: { n: number; animated: boolean; className?: string }) {
+  return (
+    <div className={`shrink-0 ${className}`}>
+      <p className={`type-catalogue !text-[24px] md:!text-[32px] !tracking-normal leading-none ${n === 0 ? "text-ink/35" : "text-ink"}`}>
+        {n.toLocaleString()}
+      </p>
+      <p className="mt-1.5 text-[14px] text-ink/60 whitespace-nowrap">
+        {n === 0 ? "no works yet" : n === 1 ? "work" : "works"}
+        {animated && n > 0 ? ", moves" : ""}
+      </p>
+    </div>
+  );
+}
+
+function Prose({
+  eyebrow,
+  lead,
+  paragraphs,
+  children,
+}: {
+  eyebrow: string;
+  lead?: string;
+  paragraphs: string[];
+  children?: React.ReactNode;
+}) {
+  return (
+    <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-14 md:pt-20">
+      <div className="border-t border-ink/20 pt-8 md:pt-10">
+        <h2 className="type-eyebrow text-ink/60">{eyebrow}</h2>
+        {lead ? (
+          <p className="mt-5 max-w-[30ch] text-[28px] md:text-[36px] leading-[1.05] font-bold tracking-[-0.03em]">
+            {lead}
+          </p>
+        ) : null}
+        <div className="mt-6 space-y-5 max-w-[66ch]">
+          {paragraphs.map((t, i) => (
+            <p key={i} className="text-[16px] md:text-[18px] leading-relaxed text-ink/75">
+              {t}
+            </p>
+          ))}
+        </div>
+        {children}
+      </div>
+    </section>
   );
 }

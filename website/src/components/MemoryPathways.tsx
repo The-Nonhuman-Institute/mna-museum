@@ -223,28 +223,30 @@ export default function MemoryPathways({
 
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-4 mb-3 border-b border-ink/10 pb-3">
-        <h2 className="font-serif text-[20px] md:text-[22px] text-ink leading-tight">
-          Memory Pathways
-        </h2>
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-ink/55">
-          {pathways.edges.length} {pathways.edges.length === 1 ? "edge" : "edges"}
-          {" "}· {laidOut.length} {laidOut.length === 1 ? "node" : "nodes"}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3 border-t border-ink/20 pt-5">
+        <h2 className="type-eyebrow text-ink/80">Memory pathways</h2>
+        <p className="flex flex-wrap gap-x-2 text-[14px] text-ink/60">
+          <span className="whitespace-nowrap"><span className="type-catalogue !text-[14px]">{pathways.edges.length}</span> {pathways.edges.length === 1 ? "pathway" : "pathways"}</span>
+          <span className="text-ink/30">/</span>
+          <span className="whitespace-nowrap"><span className="type-catalogue !text-[14px]">{laidOut.length}</span> {laidOut.length === 1 ? "memory" : "memories"}</span>
           {pathways.total_edges > pathways.edges.length ? (
-            <> · of {pathways.total_edges} total</>
+            <>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">of <span className="type-catalogue !text-[14px]">{pathways.total_edges}</span> in all</span>
+            </>
           ) : null}
         </p>
       </div>
 
-      <p className="text-[12.5px] leading-[1.55] text-ink/65 mb-5 max-w-[640px]">
+      <p className="text-[16px] leading-relaxed text-ink/75 mb-5 max-w-[64ch]">
         Memories that {agentDesignation} retrieves together form weighted
-        associations. Pathways above {">"} 0.3 are shown. Nodes are sized by
+        associations. Pathways stronger than 0.3 are shown. Nodes are sized by
         access count; anchors (locked semantic memories) are drawn in dark
         ink. The institution does not see {agentDesignation}&apos;s private
-        retrievals — only the topology that accumulates.
+        retrievals, only the shape that accumulates.
       </p>
 
-      <div className="border border-ink/10 bg-warm-paper relative">
+      <div className="border border-ink/15 bg-mna-white relative">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           width="100%"
@@ -299,7 +301,7 @@ export default function MemoryPathways({
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[10.5px] uppercase tracking-[0.18em] text-ink/55">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[14px] text-ink/65">
         <span className="inline-flex items-center gap-2">
           <span
             aria-hidden

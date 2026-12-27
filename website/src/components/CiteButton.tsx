@@ -13,6 +13,7 @@
  * styling on dark surfaces; pass `tone="light"` to invert.
  */
 
+import { CloseIcon } from "@/components/ui/Icons";
 import { useEffect, useRef, useState } from "react";
 
 export interface CiteButtonProps {
@@ -85,10 +86,9 @@ export default function CiteButton({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`text-[10px] font-sans uppercase tracking-[0.22em] transition-colors inline-flex items-center gap-1.5 ${triggerClasses} ${className ?? ""}`}
+        className={`text-[15px] font-medium underline underline-offset-4 decoration-current/30 transition-colors inline-flex items-center gap-1.5 py-1 ${triggerClasses} ${className ?? ""}`}
       >
-        <span aria-hidden>§§</span>
-        <span>Cite</span>
+        Cite
       </button>
       {open ? (
         <CitePopover
@@ -155,19 +155,21 @@ function CitePopover({
     <div
       role="dialog"
       aria-label="Cite this document"
-      className="absolute z-50 mt-3 right-0 w-[min(420px,90vw)] bg-warm-paper text-ink border border-ink/15 shadow-2xl"
+      /* A sheet along the bottom on phones (wherever the button sits, it
+         stays on screen); a popover under the button from md up. */
+      className="fixed inset-x-0 bottom-0 max-h-[85svh] overflow-y-auto md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:mt-3 md:max-h-none md:w-[420px] z-50 bg-bone text-ink border-t md:border border-ink/20 shadow-2xl text-left"
     >
-      <div className="flex items-baseline justify-between px-5 pt-4 pb-3 border-b border-ink/15">
-        <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/65">
-          Cite — {documentId} v{version}
+      <div className="flex items-center justify-between gap-4 pl-5 pr-2 py-2 border-b border-ink/15">
+        <p className="text-[16px] font-semibold">
+          Cite <span className="type-catalogue !text-[14px] font-normal text-ink/60">{documentId} v{version}</span>
         </p>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="text-ink/55 hover:text-ink transition-colors text-[14px] leading-none"
+          className="p-3 text-ink/70 hover:text-ink transition-colors"
         >
-          ×
+          <CloseIcon size={18} />
         </button>
       </div>
       <div className="px-5 py-4 space-y-5">
@@ -175,7 +177,7 @@ function CitePopover({
         <CiteRow label="APA" value={apa} />
         <CiteRow label="BibTeX" value={bibtex} mono />
       </div>
-      <div className="px-5 pb-4 text-[10px] font-sans text-ink/45 leading-[1.5]">
+      <div className="px-5 pb-5 text-[14px] text-ink/60 leading-relaxed">
         Citing v{version} as it stood on {accessed}. Subsequent versions are tracked under the same registry id.
       </div>
     </div>
@@ -209,20 +211,17 @@ function CiteRow({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-1.5">
-        <span className="text-[9.5px] font-sans uppercase tracking-[0.24em] text-ink/55">
-          {label}
-        </span>
+        <span className="text-[15px] font-semibold">{label}</span>
         <button
           type="button"
           onClick={onCopy}
-          className="text-[9.5px] font-sans uppercase tracking-[0.22em] text-ink/65 hover:text-ink transition-colors inline-flex items-center gap-1.5"
+          className={`px-3 py-1.5 text-[14px] font-medium border transition-colors ${copied ? "bg-ink text-bone border-ink" : "border-ink/40 hover:border-ink"}`}
         >
-          <span aria-hidden>{copied ? "✓" : "⎘"}</span>
-          <span>{copied ? "Copied" : "Copy"}</span>
+          {copied ? "Copied" : "Copy"}
         </button>
       </div>
       <pre
-        className={`text-[12px] leading-[1.55] text-ink/85 bg-ink/[0.035] border border-ink/10 px-3 py-2.5 whitespace-pre-wrap break-words ${mono ? "font-mono" : "font-sans"}`}
+        className={`text-[14px] leading-[1.55] text-ink/85 bg-ink/[0.04] px-3 py-2.5 whitespace-pre-wrap break-words ${mono ? "font-mono" : "font-sans"}`}
       >
         {value}
       </pre>

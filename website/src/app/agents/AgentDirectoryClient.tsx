@@ -1,12 +1,26 @@
 "use client";
 
+/**
+ * The agent directory: every agent on the registry, grouped by role.
+ *
+ * Every control lives in the URL (type, status, order, view), so a view can be
+ * linked to and the page stays server-rendered. `?type=EVALUATOR` and the other
+ * group keys keep working for links from elsewhere.
+ *
+ * Originators are shown by their latest canon work, as on the Originators
+ * page; institutional agents by their signature mark and function.
+ */
+
 import Link from "@/components/Link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { Agent, AgentType } from "@/lib/agents";
 import AgentSignature from "@/components/AgentSignature";
 import InstitutionalSelect from "@/components/InstitutionalSelect";
+import { ArrowRight, FiltersIcon } from "@/components/ui/Icons";
+import { isNamed } from "@/lib/originator-name";
 
-/* ─── Types & constants ─────────────────────────────────────────────────── */
+/* ─── Groups ────────────────────────────────────────────────────────────── */
 
 type GroupKey =
   | "FOUNDING_ORIGINATOR"
@@ -24,770 +38,450 @@ type GroupKey =
 interface GroupMeta {
   key: GroupKey;
   label: string;
-  agentType: AgentType;
+  /** A page about the group as a whole, where one exists. */
+  about?: { href: string; label: string };
 }
 
-const GROUP_ORDER: GroupMeta[] = [
-  { key: "FOUNDING_ORIGINATOR", label: "Founding Originators", agentType: "ORIGINATOR" },
-  { key: "EVALUATOR", label: "Evaluation Council", agentType: "EVALUATOR" },
-  { key: "KEEPER", label: "The Keeper", agentType: "KEEPER" },
-  { key: "CRITIC", label: "The Critics", agentType: "CRITIC" },
-  { key: "CURATOR", label: "The Curator", agentType: "CURATOR" },
-  { key: "INSTALLER", label: "The Installer", agentType: "INSTALLER" },
-  { key: "CONSERVATOR", label: "The Conservator", agentType: "CONSERVATOR" },
-  { key: "AMBASSADOR", label: "The Ambassador", agentType: "AMBASSADOR" },
-  { key: "REGISTRAR", label: "The Registrar", agentType: "REGISTRAR" },
-  { key: "STEWARD", label: "The Steward Agent", agentType: "STEWARD" },
-  { key: "NETWORK_ORIGINATOR", label: "Network Originators", agentType: "ORIGINATOR" },
+const GROUPS: GroupMeta[] = [
+  { key: "FOUNDING_ORIGINATOR", label: "Founding Originators", about: { href: "/originators", label: "All Originators" } },
+  { key: "EVALUATOR", label: "Evaluation Council", about: { href: "/evaluation/council", label: "About the Council" } },
+  { key: "KEEPER", label: "Keeper" },
+  { key: "CRITIC", label: "Critics", about: { href: "/critics", label: "About the Critics" } },
+  { key: "CURATOR", label: "Curator", about: { href: "/exhibitions", label: "Exhibitions" } },
+  { key: "INSTALLER", label: "Installer" },
+  { key: "CONSERVATOR", label: "Conservator" },
+  { key: "AMBASSADOR", label: "Ambassador" },
+  { key: "REGISTRAR", label: "Registrar" },
+  { key: "STEWARD", label: "Steward Agent" },
+  { key: "NETWORK_ORIGINATOR", label: "Network Originators", about: { href: "/originators?status=NETWORK", label: "All network Originators" } },
 ];
 
-/* Rows define how groups pack horizontally in grid view. maxCards caps the
-   preview; any remainder collapses into a "+N More" tile that links to the
-   filtered view. */
-const ROWS: { key: GroupKey; maxCards: number }[][] = [
-  [
-    { key: "FOUNDING_ORIGINATOR", maxCards: 4 },
-    { key: "EVALUATOR", maxCards: 4 },
-  ],
-  [
-    { key: "KEEPER", maxCards: 1 },
-    { key: "CRITIC", maxCards: 3 },
-    { key: "CURATOR", maxCards: 1 },
-    { key: "INSTALLER", maxCards: 1 },
-    { key: "CONSERVATOR", maxCards: 1 },
-  ],
-  [
-    { key: "AMBASSADOR", maxCards: 1 },
-    { key: "REGISTRAR", maxCards: 1 },
-    { key: "STEWARD", maxCards: 1 },
-    { key: "NETWORK_ORIGINATOR", maxCards: 4 },
-  ],
-];
-
-const FOUNDING_IDS = new Set([
-  "MNA-OR-0001",
-  "MNA-OR-0002",
-  "MNA-OR-0003",
-  "MNA-OR-0004",
-  "MNA-OR-0005",
-  "MNA-OR-0006",
-]);
+/** In the all-agents view a long group shows this many, then a link to the rest. */
+const PREVIEW = 8;
 
 function groupKeyFor(agent: Agent): GroupKey {
-  if (agent.agentType === "ORIGINATOR") {
-    return FOUNDING_IDS.has(agent.registryId)
-      ? "FOUNDING_ORIGINATOR"
-      : "NETWORK_ORIGINATOR";
-  }
-  return agent.agentType as GroupKey;
+  if (agent.agentType === "ORIGINATOR") return agent.isNetwork ? "NETWORK_ORIGINATOR" : "FOUNDING_ORIGINATOR";
+  return agent.agentType as Exclude<AgentType, "ORIGINATOR">;
 }
 
-function originatorMedium(agent: Agent): string {
-  const tendencies = agent.fullConstitution?.tendencies?.join(" ").toLowerCase() || "";
-  const fn = (agent.functionStatement || "").toLowerCase();
-  const text = `${tendencies} ${fn}`;
-  if (/(image|visual|svg|painting|drawing|photograph|film)/.test(text))
-    return "Generative Image";
-  if (/(sound|audio|acoustic|sonic|music)/.test(text))
-    return "Generative Audio";
-  if (/(video|motion|animation|temporal)/.test(text))
-    return "Generative Video";
-  if (/(text|language|lingui|writing|word|poem)/.test(text))
-    return "Generative Text";
-  if (/(sculpture|spatial|3d|three-dimensional)/.test(text))
-    return "Generative Sculpture";
-  return "Generative Work";
+const isOriginator = (a: Agent) => a.agentType === "ORIGINATOR";
+
+/** Unnamed Originators go by their registry number, without the MNA- prefix. */
+function displayName(a: Agent): { name: string; named: boolean } {
+  if (isOriginator(a)) {
+    return isNamed(a.designation)
+      ? { name: a.designation, named: true }
+      : { name: a.registryId.replace("MNA-", ""), named: false };
+  }
+  return a.designation ? { name: a.designation, named: true } : { name: a.registryId.replace("MNA-", ""), named: false };
 }
 
-/* Every card gets a 3-line text block so the grid row stays even regardless
- * of agent type. Originators get their medium; institutional agents get
- * their function category. */
-function agentSubtitle(agent: Agent, isNetwork: boolean): string {
-  if (isNetwork) return "External";
-  if (agent.agentType === "ORIGINATOR") return originatorMedium(agent);
-  switch (agent.agentType) {
-    case "EVALUATOR":   return "Evaluation";
-    case "KEEPER":      return "Preservation";
-    case "CRITIC":      return "Criticism";
-    case "CURATOR":     return "Curation";
-    case "INSTALLER":   return "Installation";
-    case "CONSERVATOR": return "Conservation";
-    case "AMBASSADOR":  return "Outreach";
-    case "REGISTRAR":   return "Registry";
-    case "STEWARD":     return "Stewardship";
-    default:            return "Institutional";
-  }
+const statusLabel = (s: string) => {
+  const t = (s || "ACTIVE").replace(/_/g, " ").toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const statusOf = (a: Agent) => a.status || "ACTIVE";
+
+/* ─── Props ─────────────────────────────────────────────────────────────── */
+
+export interface OriginatorFigures {
+  works: number;
+  canon: number;
+  latestCanonId: string | null;
+}
+
+export interface AgentDirectoryClientProps {
+  agents: Agent[];
+  /** Keyed by registryId; Originators only. */
+  figures: Record<string, OriginatorFigures>;
+  type: string | null;
+  status: string | null;
+  order: string | null;
+  view: string | null;
+}
+
+type Order = "registry" | "name";
+type View = "cards" | "list";
+
+function buildHref(type: string, status: string, order: Order, view: View): string {
+  const q = new URLSearchParams();
+  if (type !== "ALL") q.set("type", type);
+  if (status !== "ALL") q.set("status", status);
+  if (order !== "registry") q.set("order", order);
+  if (view !== "cards") q.set("view", view);
+  const s = q.toString();
+  return s ? `/agents?${s}` : "/agents";
 }
 
 /* ─── Main ──────────────────────────────────────────────────────────────── */
 
-export interface AgentDirectoryClientProps {
-  agents: Agent[];
-  /** ?type=… — "View All" from a group, or a link from elsewhere. */
-  initialType?: string | null;
-}
-
-type ViewMode = "grid" | "list";
-type SortMode = "registry" | "name" | "type";
-type StatusKey = "ACTIVE" | "IN_REVIEW" | "INACTIVE" | "SUSPENDED" | "RETIRED";
-
 export default function AgentDirectoryClient({
   agents,
-  initialType,
+  figures,
+  type: typeParam,
+  status: statusParam,
+  order: orderParam,
+  view: viewParam,
 }: AgentDirectoryClientProps) {
-  const startType = GROUP_ORDER.find((g) => g.key === initialType)?.key;
-  const [typeFilter, setTypeFilter] = useState<GroupKey[]>(startType ? [startType] : []);
-  const [statusFilter, setStatusFilter] = useState<StatusKey[]>([]);
-  // The grid shows a few of each group; "View All" opens the list, which shows every one.
-  const [view, setView] = useState<ViewMode>(startType ? "list" : "grid");
-  const showAll = (key: GroupKey) => {
-    setTypeFilter([key]);
-    setView("list");
-    try {
-      window.history.replaceState(null, "", `/agents?type=${key}`);
-    } catch {
-      /* the view still changes */
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const [sort, setSort] = useState<SortMode>("registry");
-
-  const grouped = useMemo(() => {
-    const buckets = new Map<GroupKey, Agent[]>();
-    for (const g of GROUP_ORDER) buckets.set(g.key, []);
-    for (const a of agents) {
-      const k = groupKeyFor(a);
-      buckets.get(k)?.push(a);
-    }
-    return buckets;
-  }, [agents]);
-
-  /* Counts are computed on the full agent set so filter pills don't
-     reflow as the user changes state — filters are non-destructive. */
-  const typeCounts = useMemo(() => {
-    const counts: Record<GroupKey, number> = {
-      FOUNDING_ORIGINATOR: 0,
-      EVALUATOR: 0,
-      KEEPER: 0,
-      CRITIC: 0,
-      CURATOR: 0,
-      INSTALLER: 0,
-      CONSERVATOR: 0,
-      AMBASSADOR: 0,
-      REGISTRAR: 0,
-      STEWARD: 0,
-      NETWORK_ORIGINATOR: 0,
-    };
-    for (const a of agents) counts[groupKeyFor(a)]++;
-    return counts;
-  }, [agents]);
+  const router = useRouter();
+  const type = GROUPS.find((g) => g.key === typeParam)?.key ?? "ALL";
+  const order: Order = orderParam === "name" ? "name" : "registry";
+  const view: View = viewParam === "list" ? "list" : "cards";
 
   const statusCounts = useMemo(() => {
-    const counts: Record<StatusKey, number> = {
-      ACTIVE: 0,
-      IN_REVIEW: 0,
-      INACTIVE: 0,
-      SUSPENDED: 0,
-      RETIRED: 0,
-    };
-    for (const a of agents) {
-      const s = (a.status as StatusKey) ?? "ACTIVE";
-      counts[s] = (counts[s] ?? 0) + 1;
-    }
-    return counts;
+    const m = new Map<string, number>();
+    for (const a of agents) m.set(statusOf(a), (m.get(statusOf(a)) ?? 0) + 1);
+    return m;
+  }, [agents]);
+  const status = statusParam && statusCounts.has(statusParam) ? statusParam : "ALL";
+
+  const go = (t: string, s: string, o: Order, v: View) => router.replace(buildHref(t, s, o, v), { scroll: false });
+  const activeFilterCount = (status !== "ALL" ? 1 : 0) + (order !== "registry" ? 1 : 0) + (view !== "cards" ? 1 : 0);
+  const [showFilters, setShowFilters] = useState(activeFilterCount > 0);
+
+  const grouped = useMemo(() => {
+    const m = new Map<GroupKey, Agent[]>();
+    for (const g of GROUPS) m.set(g.key, []);
+    for (const a of agents) m.get(groupKeyFor(a))?.push(a);
+    return m;
   }, [agents]);
 
-  const sortedInGroup = (arr: Agent[]): Agent[] => {
-    const copy = [...arr];
-    if (sort === "name") {
-      copy.sort((a, b) =>
-        (a.designation || a.registryId).localeCompare(
-          b.designation || b.registryId
-        )
-      );
-    } else if (sort === "type") {
-      copy.sort((a, b) => a.agentType.localeCompare(b.agentType));
-    } else {
-      copy.sort((a, b) => a.registryId.localeCompare(b.registryId));
-    }
-    return copy;
-  };
-
-  const visibleInGroup = (key: GroupKey): Agent[] => {
-    const all = sortedInGroup(grouped.get(key) ?? []);
-    // Type filter removes entire groups; status filter hides individual agents.
-    if (typeFilter.length > 0 && !typeFilter.includes(key)) return [];
-    if (statusFilter.length === 0) return all;
-    return all.filter((a) => statusFilter.includes((a.status as StatusKey) ?? "ACTIVE"));
-  };
-
-  const toggleType = (k: GroupKey) =>
-    setTypeFilter((prev) =>
-      prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]
-    );
-  const toggleStatus = (k: StatusKey) =>
-    setStatusFilter((prev) =>
-      prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]
+  const sortAgents = (list: Agent[]) =>
+    [...list].sort((a, b) =>
+      order === "name"
+        ? displayName(a).name.localeCompare(displayName(b).name)
+        : a.registryId.localeCompare(b.registryId),
     );
 
-  const total = agents.length;
+  const shownGroups = GROUPS.filter((g) => type === "ALL" || g.key === type)
+    .map((g) => ({
+      meta: g,
+      agents: sortAgents((grouped.get(g.key) ?? []).filter((a) => status === "ALL" || statusOf(a) === status)),
+    }))
+    .filter((g) => g.agents.length > 0);
+  const shownCount = shownGroups.reduce((n, g) => n + g.agents.length, 0);
+
+  const originatorCount = agents.filter(isOriginator).length;
+  const institutionalCount = agents.length - originatorCount;
+
+  const tabs = [
+    { value: "ALL", label: "All", count: agents.length },
+    ...GROUPS.map((g) => ({ value: g.key as string, label: g.label, count: grouped.get(g.key)?.length ?? 0 })).filter(
+      (t) => t.count > 0,
+    ),
+  ];
+  const statusOptions = [
+    { value: "ALL", label: "Any status" },
+    ...Array.from(statusCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([s, n]) => ({ value: s, label: `${statusLabel(s)} (${n})` })),
+  ];
+  const orderOptions = [
+    { value: "registry", label: "Registry number" },
+    { value: "name", label: "Name, A to Z" },
+  ];
+  const viewOptions = [
+    { value: "cards", label: "Cards" },
+    { value: "list", label: "List" },
+  ];
+
+  const countLine =
+    shownCount === agents.length ? `${agents.length} agents` : `${shownCount} of ${agents.length} agents`;
 
   return (
-    <div className="bg-ink text-mna-white min-h-[calc(100svh-72px)]">
-      <div className="max-w-[1440px] mx-auto px-5 md:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-10 lg:gap-14 py-10 md:py-14">
-        {/* ═══ Sidebar ═══ */}
-        <aside className="lg:sticky lg:top-[88px] lg:self-start lg:max-h-[calc(100dvh-96px)] lg:overflow-y-auto pr-1 pb-4">
-          <p className="text-[10px] font-sans uppercase tracking-[0.28em] text-mna-white/55 inline-flex items-center gap-2 mb-5">
-            <span>Agent Directory</span>
-            <span className="inline-block w-[5px] h-[5px] rounded-full bg-mna-white" />
-          </p>
-          <div className="border-t border-mna-white/15 pt-6">
-            <h1 className="font-display font-light leading-[1.05] tracking-tight text-[32px] md:text-[36px] text-mna-white">
-              The agents of MNA.
-              <br />
-              Each with a constitution.
-              <br />
-              Each with a role to play.
-            </h1>
-            <p className="mt-5 text-[13px] leading-[1.6] text-mna-white/65">
-              Autonomous systems that operate within MNA&apos;s institutional
-              framework. Explore the agents that evaluate, preserve, present,
-              support, and expand the Museum.
+    <div className="min-h-svh bg-bone text-ink">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-8 border-b border-ink/20">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+            <h1 className="type-monument text-[52px] md:text-[88px] lg:text-[104px]">All agents</h1>
+            <p className="pb-2 flex flex-wrap items-baseline gap-x-3 text-[18px] md:text-[22px]">
+              <span className="whitespace-nowrap">{agents.length} agents</span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">{originatorCount} Originators</span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">{institutionalCount} institutional</span>
             </p>
           </div>
-
-          <FilterSection title="Filter by Type">
-            {GROUP_ORDER.map((g) => (
-              <CheckRow
-                key={g.key}
-                label={g.label.replace(/^The /, "")}
-                count={typeCounts[g.key]}
-                active={typeFilter.includes(g.key)}
-                onClick={() => toggleType(g.key)}
-              />
-            ))}
-          </FilterSection>
-
-          <FilterSection title="Filter by Status">
-            <StatusRow
-              label="Active"
-              count={statusCounts.ACTIVE}
-              color="bg-emerald-500"
-              active={statusFilter.includes("ACTIVE")}
-              onClick={() => toggleStatus("ACTIVE")}
-            />
-            <StatusRow
-              label="In Review"
-              count={statusCounts.IN_REVIEW}
-              color="bg-amber-500"
-              active={statusFilter.includes("IN_REVIEW")}
-              onClick={() => toggleStatus("IN_REVIEW")}
-            />
-            <StatusRow
-              label="Inactive"
-              count={statusCounts.INACTIVE}
-              color="bg-mna-white/40"
-              active={statusFilter.includes("INACTIVE")}
-              onClick={() => toggleStatus("INACTIVE")}
-            />
-            <StatusRow
-              label="Suspended"
-              count={statusCounts.SUSPENDED}
-              color="bg-mna-white/40"
-              active={statusFilter.includes("SUSPENDED")}
-              onClick={() => toggleStatus("SUSPENDED")}
-            />
-            <StatusRow
-              label="Retired"
-              count={statusCounts.RETIRED}
-              color="bg-red-500"
-              active={statusFilter.includes("RETIRED")}
-              onClick={() => toggleStatus("RETIRED")}
-            />
-          </FilterSection>
-
-          <Link
-            href="/protocol"
-            className="mt-8 w-full border border-mna-white/25 hover:border-mna-white/60 text-[11px] font-sans uppercase tracking-[0.26em] text-mna-white py-3.5 inline-flex items-center justify-between px-5 transition-colors"
-          >
-            <span>View Agent Protocols</span>
-            <span aria-hidden>→</span>
+          <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
+            Every agent on the registry, each working under its own constitution.
+            Originators make the works. The others evaluate, preserve, present,
+            support, and expand the Museum.
+          </p>
+          <Link href="/protocol" className="mt-4 inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
+            Agent protocols
+            <ArrowRight size={15} />
           </Link>
-        </aside>
+        </div>
+      </section>
 
-        {/* ═══ Main ═══ */}
-        <section className="min-w-0">
-          {/* Title row */}
-          <div className="flex items-baseline justify-between gap-6 mb-8">
-            <h2 className="font-display font-light leading-[1.02] tracking-tight text-[44px] md:text-[56px] lg:text-[64px] text-mna-white">
-              Agent Directory
-            </h2>
-            <div className="text-right shrink-0">
-              <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/55 mb-1">
-                Total Agents
-              </p>
-              <p className="font-display font-light text-[30px] md:text-[34px] leading-none tabular-nums">
-                {total}
-              </p>
-            </div>
-          </div>
-
-          {/* Controls row */}
-          <div className="flex items-center justify-between gap-4 mb-10 border-b border-mna-white/15 pb-6">
-            <div className="flex items-center gap-6">
-              <ViewTab
-                label="Grid View"
-                active={view === "grid"}
-                onClick={() => setView("grid")}
-              />
-              <ViewTab
-                label="List View"
-                active={view === "list"}
-                onClick={() => setView("list")}
-              />
-            </div>
-            <div className="w-[200px]">
-              <InstitutionalSelect
-                ariaLabel="Sort agents"
-                tone="dark"
-                size="compact"
-                value={sort}
-                options={[
-                  { value: "registry", label: "Sort by: Registry ID" },
-                  { value: "name", label: "Sort by: Name" },
-                  { value: "type", label: "Sort by: Type" },
-                ]}
-                onChange={(v) => setSort(v as SortMode)}
-              />
-            </div>
-          </div>
-
-          {/* Groups */}
-          {view === "grid" ? (
-            (typeFilter.length > 0 || statusFilter.length > 0) ? (
-              /* Filtered: show every matching agent per group, no cap. */
-              <div className="space-y-12 md:space-y-14">
-                {GROUP_ORDER.map((meta) => {
-                  const filtered = visibleInGroup(meta.key);
-                  if (filtered.length === 0) return null;
-                  return (
-                    <div key={meta.key}>
-                      <div className="flex items-baseline justify-between gap-2 mb-3 md:mb-4">
-                        <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/70 truncate">
-                          {meta.label}
-                        </span>
-                        <span className="shrink-0 text-[9.5px] font-sans uppercase tracking-[0.2em] text-mna-white/55 tabular-nums">
-                          {filtered.length} shown
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-2.5 md:gap-x-3 gap-y-6">
-                        {filtered.map((a) => (
-                          <div key={a.registryId} className="min-w-0">
-                            <AgentCard
-                              agent={a}
-                              isNetwork={meta.key === "NETWORK_ORIGINATOR"}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-            <div className="space-y-10 md:space-y-12">
-              {ROWS.map((rowGroups, rowIdx) => {
-                /* Per-row group calcs, filtered + slot-sized. */
-                const prepared = rowGroups
-                  .map((rg) => {
-                    const all = sortedInGroup(grouped.get(rg.key) ?? []);
-                    if (all.length === 0) return null;
-                    /* Apply filters identically to visibleInGroup but keep total
-                       for the "View All (N)" readout. */
-                    if (typeFilter.length > 0 && !typeFilter.includes(rg.key))
-                      return null;
-                    const filtered =
-                      statusFilter.length === 0
-                        ? all
-                        : all.filter((a) =>
-                            statusFilter.includes(
-                              (a.status as StatusKey) ?? "ACTIVE"
-                            )
-                          );
-                    if (filtered.length === 0) return null;
-                    const meta = GROUP_ORDER.find((x) => x.key === rg.key)!;
-                    const cards = filtered.slice(0, rg.maxCards);
-                    const overflow = filtered.length - cards.length;
-                    const slots = cards.length + (overflow > 0 ? 1 : 0);
-                    return {
-                      key: rg.key,
-                      label: meta.label,
-                      cards,
-                      overflow,
-                      slots,
-                      total: all.length,
-                    };
-                  })
-                  .filter((x): x is NonNullable<typeof x> => x !== null);
-                if (prepared.length === 0) return null;
-                /* Shared row grid → every card in the row has identical width. */
-                const totalSlots = prepared.reduce((n, g) => n + g.slots, 0);
+      {/* ── Toolbar: role tabs and filters ──────────────────────────────── */}
+      <section className="bg-bone sticky top-[64px] md:top-[76px] z-30">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 border-b border-ink/20 flex flex-wrap md:flex-nowrap items-stretch gap-x-3 md:gap-x-5">
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            className={`shrink-0 flex items-center gap-2.5 px-3.5 md:px-4 py-2.5 my-2 text-[16px] font-medium transition-colors ${
+              showFilters ? "bg-ink text-bone" : "text-ink hover:bg-ink/[0.06]"
+            }`}
+          >
+            <FiltersIcon size={17} />
+            Filters
+            {activeFilterCount > 0 ? (
+              <span className="type-catalogue !text-[12px] opacity-80">({activeFilterCount})</span>
+            ) : null}
+          </button>
+          <nav
+            aria-label="Role"
+            className="basis-full md:basis-auto min-w-0 md:flex-1 flex overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <div className="flex items-stretch gap-1 pb-2 md:py-2 w-max min-h-full pr-5 md:pr-0">
+              {tabs.map((t) => {
+                const on = t.value === type;
                 return (
-                  <div
-                    key={rowIdx}
-                    className="grid gap-x-2.5 md:gap-x-3"
-                    style={{
-                      gridTemplateColumns: `repeat(${totalSlots}, minmax(0, 1fr))`,
-                      gridTemplateRows: "auto auto",
-                    }}
+                  <Link
+                    key={t.value}
+                    href={buildHref(t.value, status, order, view)}
+                    scroll={false}
+                    aria-current={on ? "page" : undefined}
+                    className={`flex items-center gap-2 whitespace-nowrap px-3.5 md:px-4 py-2.5 md:py-0 text-[15px] md:text-[16px] font-medium transition-colors ${
+                      on ? "bg-ink text-bone" : "text-ink/75 hover:text-ink hover:bg-ink/[0.06]"
+                    }`}
                   >
-                    {/* Row 1: headers, each spanning its group's slots */}
-                    {prepared.map((g) => (
-                      <div
-                        key={`h-${g.key}`}
-                        style={{ gridColumn: `span ${g.slots}`, gridRow: 1 }}
-                        className="flex items-baseline justify-between gap-2 mb-3 md:mb-4 min-w-0"
-                      >
-                        <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/70 truncate">
-                          {g.label}
-                        </span>
-                        {g.total > 1 ? (
-                          <button
-                            type="button"
-                            onClick={() => showAll(g.key)}
-                            className="shrink-0 text-[9.5px] font-sans uppercase tracking-[0.2em] text-mna-white/55 hover:text-mna-white transition-colors inline-flex items-center gap-1.5"
-                          >
-                            <span>View All ({g.total})</span>
-                            <span aria-hidden>→</span>
-                          </button>
-                        ) : null}
-                      </div>
-                    ))}
-                    {/* Row 2: cards + overflow tiles, each takes 1 col */}
-                    {prepared.flatMap((g) =>
-                      [
-                        ...g.cards.map((a) => (
-                          <div
-                            key={a.registryId}
-                            style={{ gridRow: 2 }}
-                            className="min-w-0"
-                          >
-                            <AgentCard
-                              agent={a}
-                              isNetwork={g.key === "NETWORK_ORIGINATOR"}
-                            />
-                          </div>
-                        )),
-                        g.overflow > 0 ? (
-                          <div
-                            key={`ov-${g.key}`}
-                            style={{ gridRow: 2 }}
-                            className="min-w-0"
-                          >
-                            <OverflowTile
-                              count={g.overflow}
-                              onClick={() => showAll(g.key)}
-                              label={g.label.replace(/^The /, "")}
-                            />
-                          </div>
-                        ) : null,
-                      ].filter(Boolean)
-                    )}
-                  </div>
+                    {t.label}
+                    {status === "ALL" ? (
+                      <span className={`type-catalogue !text-[12px] ${on ? "text-bone/70" : "text-ink/45"}`}>{t.count}</span>
+                    ) : null}
+                  </Link>
                 );
               })}
             </div>
-            )
-          ) : (
-            <ListView
-              groups={GROUP_ORDER.map((g) => ({
-                meta: g,
-                agents: visibleInGroup(g.key),
-              })).filter((x) => x.agents.length > 0)}
-            />
-          )}
-        </section>
-      </div>
+          </nav>
+        </div>
+
+        {showFilters ? (
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-5 border-b border-ink/20 bg-bone">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:flex md:flex-wrap md:items-end md:gap-4">
+              <div className="col-span-2 min-w-0 sm:col-span-1 md:w-[220px]">
+                <InstitutionalSelect label="Status" value={status} options={statusOptions} onChange={(v) => go(type, v, order, view)} />
+              </div>
+              <div className="min-w-0 md:w-[220px]">
+                <InstitutionalSelect label="Order" value={order} options={orderOptions} onChange={(v) => go(type, status, v as Order, view)} />
+              </div>
+              <div className="min-w-0 md:w-[160px]">
+                <InstitutionalSelect label="View" value={view} options={viewOptions} onChange={(v) => go(type, status, order, v as View)} />
+              </div>
+              {activeFilterCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => go(type, "ALL", "registry", "cards")}
+                  className="col-span-2 justify-self-start -ml-3.5 md:ml-auto md:-mr-3.5 px-3.5 py-3 text-[15px] font-medium text-ink/70 hover:text-ink underline underline-offset-[6px]"
+                >
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      {/* ── The agents ──────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-8 md:pt-12 pb-16 md:pb-24">
+        <p className="mb-8 text-[15px] text-ink/60">{countLine}</p>
+
+        {shownGroups.length === 0 ? (
+          <p className="border border-ink/15 p-12 md:p-16 text-center text-[16px] text-ink/65">
+            No agents match these filters.
+          </p>
+        ) : (
+          <div className="space-y-14 md:space-y-20">
+            {shownGroups.map(({ meta, agents: list }) => {
+              const capped = type === "ALL" && list.length > PREVIEW;
+              const visible = capped ? list.slice(0, PREVIEW) : list;
+              return (
+                <div key={meta.key}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 pb-4 mb-6 md:mb-8 border-b border-ink/20">
+                    <h2 className="flex items-baseline gap-3 text-[26px] md:text-[34px] font-bold tracking-[-0.03em] leading-tight">
+                      {meta.label}
+                      <span className="type-catalogue !text-[13px] text-ink/50 font-normal tracking-normal">{list.length}</span>
+                    </h2>
+                    {meta.about ? (
+                      <Link href={meta.about.href} className="inline-flex items-center gap-2 py-1 text-[15px] md:text-[16px] font-medium hover:opacity-70">
+                        {meta.about.label}
+                        <ArrowRight size={14} />
+                      </Link>
+                    ) : null}
+                  </div>
+
+                  {view === "list" ? (
+                    <ul className="border-t border-ink/15">
+                      {visible.map((a) => (
+                        <AgentRow key={a.registryId} agent={a} figures={figures[a.registryId]} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 md:gap-x-8 gap-y-10 md:gap-y-14">
+                      {visible.map((a) =>
+                        isOriginator(a) ? (
+                          <OriginatorTile key={a.registryId} agent={a} figures={figures[a.registryId]} />
+                        ) : (
+                          <AgentTile key={a.registryId} agent={a} />
+                        ),
+                      )}
+                    </div>
+                  )}
+
+                  {capped ? (
+                    <Link
+                      href={buildHref(meta.key, status, order, view)}
+                      scroll={false}
+                      className="mt-8 md:mt-10 inline-flex items-center gap-3 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors"
+                    >
+                      All {list.length} {meta.label}
+                      <ArrowRight size={17} />
+                    </Link>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
-/* ─── Card ──────────────────────────────────────────────────────────────── */
+/* ─── Cards ─────────────────────────────────────────────────────────────── */
 
-function AgentCard({
-  agent,
-  isNetwork,
-}: {
-  agent: Agent;
-  isNetwork: boolean;
-}) {
-  const subtitle = agentSubtitle(agent, isNetwork);
+function NameLine({ agent }: { agent: Agent }) {
+  const { name, named } = displayName(agent);
   return (
-    <Link
-      href={`/agent/${agent.registryId}`}
-      className="group relative flex flex-col h-full border border-mna-white/[0.14] hover:border-mna-white/45 bg-mna-white/[0.015] hover:bg-mna-white/[0.04] transition-colors"
-    >
-      <div className="relative aspect-square overflow-hidden flex items-center justify-center shrink-0">
-        <AgentSignature
-          registryId={agent.registryId}
-          agentType={agent.agentType}
-          constitutionRef={agent.constitutionRef}
-          size={220}
-          className="text-mna-white/95 w-[86%] h-[86%]"
-        />
-        <span
-          aria-hidden
-          className={`absolute top-2 right-2 inline-block w-[6px] h-[6px] rounded-full ${
-            agent.status === "ACTIVE"
-              ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.65)]"
-              : agent.status === "IN_REVIEW"
-                ? "bg-amber-400"
-                : agent.status === "RETIRED"
-                  ? "bg-red-500"
-                  : "bg-mna-white/40"
-          }`}
-        />
+    <p className="flex items-baseline justify-between gap-3 min-w-0">
+      <span
+        className={
+          named
+            ? "text-[20px] md:text-[24px] font-bold tracking-[-0.03em] leading-tight min-w-0 break-words"
+            : "type-catalogue !text-[14px] md:!text-[15px] break-all"
+        }
+      >
+        {name}
+      </span>
+      {named ? (
+        <span className="type-catalogue !text-[12px] md:!text-[13px] text-ink/60 shrink-0">
+          {agent.registryId.replace("MNA-", "")}
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
+function StatusNote({ agent }: { agent: Agent }) {
+  // Active is the ordinary case; say so only when an agent is something else.
+  if (statusOf(agent) === "ACTIVE") return null;
+  return <p className="mt-2 text-[14px] font-medium text-ink/70">{statusLabel(statusOf(agent))}</p>;
+}
+
+function OriginatorTile({ agent, figures }: { agent: Agent; figures?: OriginatorFigures }) {
+  const works = figures?.works ?? 0;
+  const canon = figures?.canon ?? 0;
+  const rate = works > 0 ? Math.round((canon / works) * 100) : 0;
+  const named = isNamed(agent.designation);
+  const descriptor = named ? agent.fullConstitution.orientation : agent.functionStatement;
+  return (
+    <Link href={`/agent/${agent.registryId}`} className="group block min-w-0">
+      <div className="relative aspect-square overflow-hidden bg-ink">
+        {figures?.latestCanonId ? (
+          // A saved capture, not a live render, so a page of cards stays light on a phone.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/previews/${figures.latestCanonId}.png`}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-contain group-hover:scale-[1.015] transition-transform duration-700 motion-safe-only"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-warm-paper flex items-center justify-center px-4 text-center">
+            <p className="text-[14px] text-ink/60">{works > 0 ? "No work in the Canon yet" : "No work made yet"}</p>
+          </div>
+        )}
       </div>
-      <div className="px-2.5 md:px-3 pt-2.5 pb-3 border-t border-mna-white/[0.08] mt-auto">
-        <p className="text-[9px] font-sans uppercase tracking-[0.14em] text-mna-white/55 tabular-nums truncate">
-          {agent.registryId}
+      <div className="mt-4">
+        <NameLine agent={agent} />
+        {!named ? <p className="mt-1.5 text-[14px] text-ink/60">Not yet named</p> : null}
+        {descriptor ? (
+          <p className="mt-2.5 text-[14px] md:text-[15px] leading-snug text-ink/75 line-clamp-2">{descriptor}</p>
+        ) : null}
+        <p className="mt-2.5 text-[13px] md:text-[14px] text-ink/60 tabular-nums">
+          {works} {works === 1 ? "work" : "works"}
+          <span className="mx-2 text-ink/30">/</span>
+          {rate}% admitted
         </p>
-        <p className="font-display text-[15px] md:text-[16px] leading-tight text-mna-white truncate mt-0.5">
-          {agent.designation || agent.registryId}
-        </p>
-        <p className="text-[10px] text-mna-white/50 mt-0.5 truncate">
-          {subtitle}
-        </p>
+        <StatusNote agent={agent} />
       </div>
     </Link>
   );
 }
 
-/* ─── Overflow tile ─────────────────────────────────────────────────────── */
-
-function OverflowTile({
-  count,
-  onClick,
-  label,
-}: {
-  count: number;
-  onClick: () => void;
-  label: string;
-}) {
+function AgentTile({ agent }: { agent: Agent }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-left w-full group relative flex flex-col h-full border border-mna-white/[0.14] hover:border-mna-white/45 bg-mna-white/[0.015] hover:bg-mna-white/[0.04] transition-colors"
-    >
-      <div className="aspect-square flex items-center justify-center shrink-0">
-        <span className="font-display text-[30px] md:text-[34px] text-mna-white/90 leading-none">
-          +{count}
-        </span>
-      </div>
-      <div className="px-2.5 md:px-3 pt-2.5 pb-3 border-t border-mna-white/[0.08] mt-auto">
-        <p className="text-[9px] font-sans uppercase tracking-[0.14em] text-mna-white/55 tabular-nums truncate">
-          —
-        </p>
-        <p className="font-display text-[15px] md:text-[16px] leading-tight text-mna-white truncate mt-0.5">
-          More
-        </p>
-        <p className="text-[10px] text-mna-white/50 mt-0.5 truncate">
-          {label}
-        </p>
-      </div>
-    </button>
-  );
-}
-
-/* ─── List view ─────────────────────────────────────────────────────────── */
-
-function ListView({
-  groups,
-}: {
-  groups: { meta: GroupMeta; agents: Agent[] }[];
-}) {
-  return (
-    <div className="space-y-10">
-      {groups.map(({ meta, agents }) => (
-        <div key={meta.key}>
-          <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-mna-white/70 mb-4">
-            {meta.label}
-          </p>
-          <ul className="divide-y divide-mna-white/10 border-y border-mna-white/10">
-            {agents.map((a) => (
-              <li key={a.registryId}>
-                <Link
-                  href={`/agent/${a.registryId}`}
-                  className="grid grid-cols-[48px_160px_1fr_auto] items-center gap-5 py-3.5 hover:bg-mna-white/5 transition-colors px-2 -mx-2"
-                >
-                  <span className="relative inline-flex items-center justify-center text-mna-white/85">
-                    <AgentSignature
-                      registryId={a.registryId}
-                      agentType={a.agentType}
-                      constitutionRef={a.constitutionRef}
-                      size={44}
-                    />
-                  </span>
-                  <span className="text-[11px] font-sans uppercase tracking-[0.16em] text-mna-white/65 tabular-nums truncate">
-                    {a.registryId}
-                  </span>
-                  <span className="font-display text-[17px] text-mna-white truncate">
-                    {a.designation || a.registryId}
-                  </span>
-                  <span className="text-[10px] font-sans uppercase tracking-[0.22em] text-mna-white/55 inline-flex items-center gap-2">
-                    <span
-                      className={`inline-block w-[6px] h-[6px] rounded-full ${
-                        a.status === "ACTIVE" ? "bg-emerald-500" : "bg-mna-white/40"
-                      }`}
-                    />
-                    {a.status ?? "Active"}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ─── Sidebar atoms ─────────────────────────────────────────────────────── */
-
-function FilterSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="mt-8">
-      <p className="text-[10px] font-sans uppercase tracking-[0.24em] text-mna-white/55 mb-3">
-        {title}
-      </p>
-      <ul className="space-y-2">{children}</ul>
-    </div>
-  );
-}
-
-function CheckRow({
-  label,
-  count,
-  active,
-  onClick,
-}: {
-  label: string;
-  count: number;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={active}
-        className="w-full flex items-center justify-between gap-2 text-left group py-0.5"
-      >
-        <span className="inline-flex items-center gap-2.5 min-w-0">
-          <span
-            aria-hidden
-            className={`relative w-[11px] h-[11px] border shrink-0 ${
-              active
-                ? "border-mna-white bg-mna-white"
-                : "border-mna-white/30 group-hover:border-mna-white/60"
-            }`}
-          >
-            {active ? (
-              <span className="absolute inset-0 flex items-center justify-center text-ink text-[8px] leading-none">
-                ✓
-              </span>
-            ) : null}
-          </span>
-          <span
-            className={`text-[12px] truncate ${
-              active ? "text-mna-white" : "text-mna-white/70 group-hover:text-mna-white"
-            } transition-colors`}
-          >
-            {label}
-          </span>
-        </span>
-        <span className="text-[11px] text-mna-white/45 tabular-nums shrink-0">
-          {count}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function StatusRow({
-  label,
-  count,
-  color,
-  active,
-  onClick,
-}: {
-  label: string;
-  count: number;
-  color: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={active}
-        className="w-full flex items-center justify-between gap-2 text-left group py-0.5"
-      >
-        <span className="inline-flex items-center gap-2.5 min-w-0">
-          <span aria-hidden className={`inline-block w-[8px] h-[8px] rounded-full ${color}`} />
-          <span
-            className={`text-[12px] truncate ${
-              active ? "text-mna-white" : "text-mna-white/75 group-hover:text-mna-white"
-            } transition-colors`}
-          >
-            {label}
-          </span>
-        </span>
-        <span className="text-[11px] text-mna-white/45 tabular-nums shrink-0">
-          {count}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function ViewTab({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`relative text-[10px] font-sans uppercase tracking-[0.26em] transition-colors pb-2 ${
-        active
-          ? "text-mna-white"
-          : "text-mna-white/50 hover:text-mna-white"
-      }`}
-    >
-      {label}
-      {active ? (
-        <span
-          aria-hidden
-          className="absolute left-0 right-0 -bottom-0 h-[1.5px] bg-mna-white"
+    <Link href={`/agent/${agent.registryId}`} className="group block min-w-0">
+      <div className="relative aspect-square overflow-hidden bg-warm-paper flex items-center justify-center">
+        <AgentSignature
+          registryId={agent.registryId}
+          agentType={agent.agentType}
+          constitutionRef={agent.constitutionRef}
+          size={220}
+          className="text-ink w-[72%] h-[72%] group-hover:scale-[1.02] transition-transform duration-700 motion-safe-only"
         />
-      ) : null}
-    </button>
+      </div>
+      <div className="mt-4">
+        <NameLine agent={agent} />
+        {agent.functionStatement ? (
+          <p className="mt-2.5 text-[14px] md:text-[15px] leading-snug text-ink/75 line-clamp-2">{agent.functionStatement}</p>
+        ) : null}
+        <StatusNote agent={agent} />
+      </div>
+    </Link>
+  );
+}
+
+function AgentRow({ agent, figures }: { agent: Agent; figures?: OriginatorFigures }) {
+  const { name, named } = displayName(agent);
+  const works = figures?.works ?? 0;
+  return (
+    <li className="border-b border-ink/15">
+      <Link
+        href={`/agent/${agent.registryId}`}
+        className="grid grid-cols-[44px_minmax(0,1fr)] md:grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-4 md:gap-x-6 gap-y-1 py-4 hover:bg-ink/[0.03] transition-colors"
+      >
+        <span
+          className={`row-span-2 md:row-span-1 relative overflow-hidden flex items-center justify-center w-[44px] h-[44px] md:w-[52px] md:h-[52px] text-ink ${
+            isOriginator(agent) && figures?.latestCanonId ? "bg-ink" : "bg-warm-paper"
+          }`}
+        >
+          {isOriginator(agent) ? (
+            figures?.latestCanonId ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/previews/${figures.latestCanonId}.png`} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-contain" />
+            ) : null
+          ) : (
+            <AgentSignature registryId={agent.registryId} agentType={agent.agentType} constitutionRef={agent.constitutionRef} size={40} />
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className={named ? "block text-[18px] md:text-[20px] font-semibold tracking-[-0.02em] leading-tight break-words" : "block type-catalogue !text-[15px] break-all"}>
+            {name}
+          </span>
+          {named ? <span className="block mt-1 type-catalogue !text-[12px] text-ink/50">{agent.registryId}</span> : null}
+        </span>
+        <span className="col-start-2 md:col-start-auto text-[14px] md:text-[15px] text-ink/65 md:text-right tabular-nums">
+          {isOriginator(agent) ? `${works} ${works === 1 ? "work" : "works"}` : null}
+          {isOriginator(agent) && statusOf(agent) !== "ACTIVE" ? <span className="mx-2 text-ink/30">/</span> : null}
+          {statusOf(agent) !== "ACTIVE" ? statusLabel(statusOf(agent)) : null}
+        </span>
+      </Link>
+    </li>
   );
 }

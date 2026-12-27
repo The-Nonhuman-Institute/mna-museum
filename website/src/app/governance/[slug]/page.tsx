@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { getGovernanceDoc, listGovernanceDocs } from "@/lib/governance-docs";
 import { safeMarkdown } from "@/lib/safe-markdown";
+import { ArrowLeft } from "@/components/ui/Icons";
 
 export async function generateStaticParams() {
   return (await listGovernanceDocs()).map((d) => ({ slug: d.slug }));
@@ -18,32 +19,65 @@ export default async function GovernanceDocPage({ params }: { params: Promise<{ 
   const d = await getGovernanceDoc(slug);
   if (!d) notFound();
   const versions = (await listGovernanceDocs()).filter((x) => x.docId === d.docId);
+
   return (
-    <main className="bg-warm-paper min-h-svh">
-      <div className="max-w-3xl mx-auto px-5 md:px-8 py-14">
-        <Link href={`/governance#${d.docId}`} className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/60 hover:text-ink">
-          ← Governance
-        </Link>
-        <p className="mt-8 text-[11px] font-sans uppercase tracking-[0.22em] text-ink/55 mb-2">
-          {d.docId} · v{d.version}
-        </p>
-        <h1 className="font-display text-[40px] md:text-[46px] text-ink leading-[1] mb-6">{d.title}</h1>
-        {versions.length > 1 && (
-          <p className="text-[12px] font-sans text-ink/60 mb-8">
-            Versions:{" "}
-            {versions.map((v, i) => (
-              <span key={v.slug}>
-                {i > 0 && " · "}
-                {v.slug === d.slug ? <span className="text-ink">v{v.version}</span> : <Link href={`/governance/${v.slug}`} className="underline underline-offset-4">v{v.version}</Link>}
-              </span>
-            ))}
+    <div className="min-h-svh bg-bone text-ink">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-10 pb-8 border-b border-ink/20">
+          <Link
+            href={`/governance#${d.docId}`}
+            className="-ml-3 inline-flex items-center gap-2 px-3 py-2 text-[16px] font-medium hover:bg-ink/[0.06] transition-colors"
+          >
+            <ArrowLeft size={15} />
+            Governance
+          </Link>
+          <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="type-catalogue !text-[14px] text-ink/70 break-all">{d.docId}</span>
+            <span className="text-ink/30">/</span>
+            <span className="type-catalogue !text-[14px] text-ink/70 whitespace-nowrap">v{d.version}</span>
           </p>
-        )}
-        <article className="prose-standard" dangerouslySetInnerHTML={{ __html: safeMarkdown(d.body, { breaks: true }) }} />
-        <p className="mt-12 text-[11px] text-ink/50">
-          Source: founding-documents/governance/{d.slug}.md in the Museum&apos;s public repository.
+          <h1 className="mt-3 italic font-bold tracking-[-0.035em] leading-[1.02] text-[36px] md:text-[56px] lg:text-[64px] max-w-[22ch] break-words">
+            {d.title}
+          </h1>
+          {versions.length > 1 ? (
+            <nav aria-label="Versions of this document" className="mt-7">
+              <p className="type-eyebrow text-ink/60">Versions</p>
+              <ul className="mt-3 flex flex-wrap gap-1">
+                {versions.map((v) => {
+                  const on = v.slug === d.slug;
+                  return (
+                    <li key={v.slug}>
+                      <Link
+                        href={`/governance/${v.slug}`}
+                        aria-current={on ? "page" : undefined}
+                        className={`inline-flex items-center px-4 py-2.5 type-catalogue !text-[14px] transition-colors ${
+                          on ? "bg-ink text-bone" : "border border-ink/30 text-ink hover:bg-ink/[0.06]"
+                        }`}
+                      >
+                        v{v.version}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          ) : null}
+        </div>
+      </section>
+
+      {/* ── Document ────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-16 md:pb-24">
+        <article
+          className="prose-standard !text-[17px] md:!text-[18px] max-w-[68ch] break-words [&_table]:block [&_table]:overflow-x-auto [&_pre]:overflow-x-auto"
+          dangerouslySetInnerHTML={{ __html: safeMarkdown(d.body, { breaks: true }) }}
+        />
+        <p className="mt-14 pt-6 border-t border-ink/20 max-w-[68ch] text-[14px] text-ink/60 leading-relaxed">
+          Source:{" "}
+          <span className="type-catalogue !text-[13px] break-all">founding-documents/governance/{d.slug}.md</span> in the
+          Museum&apos;s public repository.
         </p>
-      </div>
-    </main>
+      </section>
+    </div>
   );
 }

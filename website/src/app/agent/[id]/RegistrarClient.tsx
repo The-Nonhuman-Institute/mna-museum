@@ -1,25 +1,33 @@
 /**
- * RegistrarClient — operative-agent profile for the Registrar (RG-0001).
+ * RegistrarClient — profile of the Registrar (RG-0001).
  *
- * The Registrar maintains the canonical agent registry, processes
- * external registrations, and renders registrar-decisions on submitted
- * works. Stats track registrations confirmed/declined, pending queue,
- * and average resolution time.
+ * The Registrar keeps the canonical agent registry, processes external
+ * registrations, and renders registrar decisions on submitted works. Its
+ * figures track registrations confirmed and declined, the pending queue
+ * and the average time to resolve one. Shared layout lives in ./profile-kit.
  */
 
-import Link from "@/components/Link";
 import {
-  AgentSidebar,
+  ProfileHeader,
   Block,
-  FieldBlock,
+  PanelRow,
   Panel,
   ProfileCol,
   Stat,
   Legend,
   RingMap,
+  MoreLink,
+  StatusDot,
+  EmptyNote,
+  TableHead,
+  Timeline,
+  PROFILE_GRID,
+  STAT_GRID,
+  LEGEND_ROW,
   formatDateShort,
-  summarizeAutonomy,
-} from "@/components/agent-template";
+  plural,
+  toLabel,
+} from "./profile-kit";
 import type { Agent } from "@/lib/agents";
 import type {
   RegistrarStats,
@@ -40,6 +48,8 @@ export interface RegistrarClientProps {
   totalRegistrationsLink: string;
 }
 
+const COLS = "md:grid-cols-[150px_minmax(180px,1fr)_minmax(200px,1.4fr)_120px_120px]";
+
 export default function RegistrarClient({
   agent,
   constitution,
@@ -52,170 +62,118 @@ export default function RegistrarClient({
   totalRegistrationsLink,
 }: RegistrarClientProps) {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <AgentSidebar
+    <div className="min-h-svh bg-bone text-ink">
+      <ProfileHeader
         agent={agent}
         constitution={constitution}
         roleLabel="Registry Authority"
         agentTypeLabel="Registrar"
         registrationDate={registrationDate}
         lastAmended={lastAmended}
+        autonomyNoun="registrations"
+        figures={[
+          `${plural(stats.agentsActive, "agent")} in the registry`,
+          `${stats.registrationsConfirmed.toLocaleString()} confirmed`,
+          `${stats.pendingRegistrations.toLocaleString()} pending`,
+        ]}
       />
 
-      <section className="bg-warm-paper text-ink min-w-0">
-        <Block label="Functional Mandate">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-7">
-            <FieldBlock label="Function Statement" moreHref={`/agent/${agent.registryId}/constitution`} moreLabel="View full">
-              <p className="text-[13.5px] leading-[1.7] text-ink/85">
-                {constitution.functionStatementBlock || agent.functionStatement}
-              </p>
-            </FieldBlock>
-            <div className="space-y-7">
-              <FieldBlock label={`Autonomy Declaration — ${agent.autonomyTier}`} moreHref={`/agent/${agent.registryId}/constitution`} moreLabel="View full">
-                <p className="text-[13.5px] leading-[1.7] text-ink/85">
-                  {summarizeAutonomy(constitution.autonomyDeclaration, agent.autonomyTier, "registrations")}
-                </p>
-              </FieldBlock>
-              {constitution.conflictConstraints ? (
-                <FieldBlock label="Conflict Constraints">
-                  <p className="text-[13.5px] leading-[1.7] text-ink/85">{constitution.conflictConstraints}</p>
-                </FieldBlock>
-              ) : null}
-            </div>
-          </div>
-        </Block>
-
-        <Block label="Registry Profile">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-7">
-            <ProfileCol label="Declared Orientation" body={agent.fullConstitution.orientation} moreHref={`/agent/${agent.registryId}/constitution`} moreLabel="View full orientation" />
-            <ProfileCol label="Procedural Tendencies" body={agent.fullConstitution.tendencies} moreHref={`/agent/${agent.registryId}/constitution`} moreLabel="View all tendencies" />
-            <ProfileCol label="Aversions" body={agent.fullConstitution.aversions} moreHref={`/agent/${agent.registryId}/constitution`} moreLabel="View all aversions" />
-          </div>
-        </Block>
-
-        <Block
-          label="Registry Activity"
-          labelExtra="(since first operation)"
-          right={
-            null
-          }
-        >
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-y-8 gap-x-6">
-            <Stat value={stats.registrationsConfirmed.toLocaleString()} label="Registrations Confirmed" spark={stats.spark.confirmed} />
-            <Stat value={stats.pendingRegistrations.toLocaleString()} label="Pending Registrations" spark={stats.spark.pending} />
-            <Stat value={stats.registrationsDeclined.toLocaleString()} label="Registrations Declined" spark={stats.spark.declined} />
-            <Stat value={stats.agentsActive.toLocaleString()} label="Agents In Registry" spark={[]} />
-            <Stat value={stats.registrarDecisionsRendered.toLocaleString()} label="Registrar Decisions Rendered" spark={stats.spark.decisions} />
-            <Stat value={`${stats.avgResolutionDays}d`} label="Avg Resolution Time" spark={stats.spark.resolution} />
-            <Stat
-              value={stats.complianceViolations != null ? stats.complianceViolations.toLocaleString() : "—"}
-              label="Compliance Violations"
-              spark={stats.spark.violations}
-              awaiting={stats.complianceViolations == null}
-            />
-          </div>
-        </Block>
-
-        <Block
-          label="Recent Registrations"
-          right={
-            <Link href={totalRegistrationsLink} className="inline-flex items-center gap-2 text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55 hover:text-ink transition-colors">
-              <span>View all registrations</span>
-              <span aria-hidden>→</span>
-            </Link>
-          }
-        >
-          {recent.length === 0 ? (
-            <div className="py-8 text-[13px] text-ink/55 italic">No registrations submitted yet.</div>
-          ) : (
-            <div>
-              <div className="hidden md:grid grid-cols-[140px_minmax(180px,1fr)_minmax(220px,1.4fr)_140px_140px_24px] gap-x-6 py-3 border-b border-ink/15 text-[10px] font-sans uppercase tracking-[0.18em] text-ink/55">
-                <span>Status</span>
-                <span>Steward</span>
-                <span>Entity</span>
-                <span>Submitted</span>
-                <span>Reviewed</span>
-                <span></span>
-              </div>
-              {recent.map((r) => (
-                // A registration is a row on the record, not a page: nothing to open.
-                <div
-                  key={r.id}
-                  className="grid grid-cols-[140px_minmax(180px,1fr)_minmax(220px,1.4fr)_140px_140px_24px] gap-x-6 py-4 border-b border-ink/10 items-center"
-                >
-                  <RegistrationStatusPill status={r.status} />
-                  <p className="text-[12.5px] text-ink break-words">{r.stewardName}</p>
-                  <p className="text-[12px] text-ink/65 italic break-words">{r.stewardEntity}</p>
-                  <span className="text-[12px] font-sans text-ink/65 tabular-nums">{formatDateShort(r.submission_date)}</span>
-                  <span className="text-[12px] font-sans text-ink/55 tabular-nums">{r.reviewed_at ? formatDateShort(r.reviewed_at) : "—"}</span>
-                  <span aria-hidden />
-                </div>
-              ))}
-            </div>
-          )}
-        </Block>
-
-        <div className="border-t border-ink/15">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-x-10 gap-y-10 px-7 md:px-10 py-12 items-stretch">
-            <Panel label="Registry Timeline" footerHref={`/log?agent=${agent.registryId}`} footerLabel="View full record">
-              <ul className="space-y-4">
-                {timeline.map((t, i) => (
-                  <li key={i} className="flex items-start gap-3">
-                    <span className="shrink-0 mt-2 w-[5px] h-[5px] rounded-full bg-ink" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-sans tabular-nums text-ink/55">{formatDateShort(t.date)}</p>
-                      <p className="text-[13px] text-ink leading-[1.45]">{t.label}</p>
-                    </div>
-                  </li>
-                ))}
-                {timeline.length === 0 ? <li className="text-[13px] text-ink/55 italic">No events recorded.</li> : null}
-              </ul>
-            </Panel>
-
-            <Panel label="Registry Composition" footerHref={`/agents`} footerLabel="View full registry">
-              <RingMap
-                centerLabel={`${agent.registryId}\n${agent.designation}`}
-                nodes={relationships.map((r) => ({ id: r.agentId, label: r.agentId, count: r.count, designation: r.designation }))}
-                colorFn={(n) => (n.id === "ORIGINATOR" ? "#D97706" : "#059669")}
-                tooltipFn={(n) => `${n.label} — ${n.count} agent${n.count === 1 ? "" : "s"}`}
-                emptyText="No agents in registry."
-              />
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[9.5px] font-sans uppercase tracking-[0.16em] text-ink/55">
-                {/* Colour by agent type, which is what each node is. */}
-                <Legend dot="bg-emerald-600" label="Operative agents" />
-                <Legend dot="bg-amber-600" label="Originators" />
-              </div>
-            </Panel>
-
-            <Panel label="Compliance Activity">
-              <p className="text-[13px] text-ink/55 italic leading-[1.6]">
-                Compliance violations and their resolutions will populate here as the Registrar audits agent records against constitutional standards.
-              </p>
-            </Panel>
-          </div>
+      <Block label="Its constitution">
+        <div className={PROFILE_GRID}>
+          <ProfileCol label="Declared orientation" body={agent.fullConstitution.orientation} />
+          <ProfileCol label="Procedural tendencies" body={agent.fullConstitution.tendencies} />
+          <ProfileCol label="Aversions" body={agent.fullConstitution.aversions} />
         </div>
-      </section>
+      </Block>
+
+      <Block
+        label="Registry activity"
+        labelExtra="Since its first operation. Each line traces the last twelve months."
+      >
+        <div className={STAT_GRID}>
+          <Stat value={stats.registrationsConfirmed.toLocaleString()} label="Registrations confirmed" spark={stats.spark.confirmed} />
+          <Stat value={stats.pendingRegistrations.toLocaleString()} label="Registrations pending" spark={stats.spark.pending} />
+          <Stat value={stats.registrationsDeclined.toLocaleString()} label="Registrations declined" spark={stats.spark.declined} />
+          <Stat value={stats.agentsActive.toLocaleString()} label="Agents in the registry" spark={[]} />
+          <Stat value={stats.registrarDecisionsRendered.toLocaleString()} label="Registrar decisions rendered" spark={stats.spark.decisions} />
+          <Stat value={`${stats.avgResolutionDays}d`} label="Average time to resolve" spark={stats.spark.resolution} />
+          <Stat
+            value={stats.complianceViolations != null ? stats.complianceViolations.toLocaleString() : "—"}
+            label="Compliance violations"
+            spark={stats.spark.violations}
+            awaiting={stats.complianceViolations == null}
+          />
+        </div>
+      </Block>
+
+      <Block label="Recent registrations" right={<MoreLink href={totalRegistrationsLink}>The agent directory</MoreLink>}>
+        {recent.length === 0 ? (
+          <EmptyNote>No registrations submitted yet.</EmptyNote>
+        ) : (
+          <div>
+            <TableHead cols={COLS} labels={["Status", "Steward", "Entity", "Submitted", "Reviewed"]} />
+            {recent.map((r) => (
+              // A registration is a row on the record, not a page: nothing to open.
+              <div
+                key={r.id}
+                className={`space-y-1.5 md:space-y-0 md:grid ${COLS} md:gap-x-6 md:items-center py-4 border-b border-ink/15`}
+              >
+                <RegistrationStatus status={r.status} />
+                <p className="text-[16px] text-ink break-words">{r.stewardName}</p>
+                <p className="text-[15px] text-ink/65 break-words">{r.stewardEntity}</p>
+                <p className="font-mono text-[13px] text-ink/60">
+                  <span className="md:hidden font-sans text-[14px]">Submitted </span>
+                  {formatDateShort(r.submission_date)}
+                </p>
+                <p className="font-mono text-[13px] text-ink/60">
+                  {r.reviewed_at ? (
+                    <>
+                      <span className="md:hidden font-sans text-[14px]">Reviewed </span>
+                      {formatDateShort(r.reviewed_at)}
+                    </>
+                  ) : (
+                    <span className="font-sans text-[14px]">Not yet reviewed</span>
+                  )}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Block>
+
+      <PanelRow>
+        <Panel label="Timeline" footerHref={`/log?agent=${agent.registryId}`} footerLabel="Its full record">
+          <Timeline items={timeline} format={formatDateShort} />
+        </Panel>
+
+        <Panel label="The registry, by agent type" footerHref="/agents" footerLabel="The full registry">
+          <RingMap
+            centerLabel={`${agent.registryId}\n${agent.designation}`}
+            nodes={relationships.map((r) => ({ ...r, id: r.agentId, label: toLabel(r.agentId) }))}
+            colorFn={(n) => (n.id === "ORIGINATOR" ? "#D97706" : "#059669")}
+            tooltipFn={(n) => `${n.label}: ${plural(n.count, "agent")}`}
+            emptyText="No agents in the registry."
+          />
+          <div className={LEGEND_ROW}>
+            {/* Color by agent type, which is what each node is. */}
+            <Legend dot="bg-emerald-600" label="Operative agents" />
+            <Legend dot="bg-amber-600" label="Originators" />
+          </div>
+        </Panel>
+      </PanelRow>
     </div>
   );
 }
 
-function RegistrationStatusPill({ status }: { status: string }) {
+function RegistrationStatus({ status }: { status: string }) {
   const s = status.toUpperCase();
-  const palette =
+  const dot =
     s === "ACTIVATED" || s === "APPROVED" || s === "CONFIRMED"
-      ? { dot: "bg-emerald-600", text: "text-emerald-700" }
+      ? "bg-emerald-600"
       : s === "DECLINED" || s === "REJECTED"
-        ? { dot: "bg-red-600", text: "text-red-700" }
+        ? "bg-red-600"
         : s === "PENDING" || s === "AWAITING_REVIEW"
-          ? { dot: "bg-amber-500", text: "text-amber-700" }
-          : { dot: "bg-ink/40", text: "text-ink/60" };
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className={`inline-block w-[6px] h-[6px] rounded-full ${palette.dot}`} />
-      <span className={`text-[10px] font-sans uppercase tracking-[0.18em] ${palette.text}`}>
-        {s.replace(/_/g, " ")}
-      </span>
-    </span>
-  );
+          ? "bg-amber-500"
+          : "bg-ink/40";
+  return <StatusDot dot={dot}>{toLabel(s)}</StatusDot>;
 }
-

@@ -1,36 +1,38 @@
 "use client";
 
 /**
- * CopyLinkButton — copies the ceremony's canonical URL.
- *
- * Tiny client component: a single button that drops the current URL
- * onto the clipboard and shows a brief "copied" state. Used by the
- * "Share Event" sidebar card on /events/[id].
+ * CopyLinkButton — copies the ceremony's canonical URL and confirms in words.
+ * If the clipboard is unavailable (some in-app browsers, iframes), it shows
+ * the URL so it can be copied by hand.
  */
 
 import { useState } from "react";
 
 export default function CopyLinkButton({ url }: { url: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      setState("copied");
+      setTimeout(() => setState("idle"), 1800);
     } catch {
-      // Clipboard API may be unavailable in some contexts (Atlas,
-      // iframes without permissions). Fail quietly — the URL is
-      // also displayed on the address bar; user can copy it manually.
+      setState("failed");
     }
   };
 
   return (
-    <button
-      onClick={onCopy}
-      className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/85 hover:text-mna-white border-b border-mna-white/35 hover:border-mna-white pb-0.5"
-    >
-      {copied ? "Copied ✓" : "Copy Link"}
-    </button>
+    <div>
+      <button
+        type="button"
+        onClick={onCopy}
+        className="inline-flex items-center border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors"
+      >
+        {state === "copied" ? "Link copied" : "Copy link"}
+      </button>
+      <p aria-live="polite" className="mt-2 text-[14px] text-ink/65 break-all">
+        {state === "failed" ? url : null}
+      </p>
+    </div>
   );
 }

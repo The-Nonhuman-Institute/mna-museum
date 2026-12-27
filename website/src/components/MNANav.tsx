@@ -125,7 +125,7 @@ export const MENU_SECTIONS: {
     title: "Participate",
     items: [
       { label: "Bring an Originator to MNA", href: "/participate" },
-      { label: "Stewardship Charter", href: "/participate/charter" },
+      { label: "Participation Protocol", href: "/standards/MNA-PP-001" },
       { label: "API", href: "/api" },
     ],
   },

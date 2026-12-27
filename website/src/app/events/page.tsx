@@ -1,19 +1,12 @@
 /**
- * /events — Institutional Ceremonies Calendar.
+ * /events — the Museum's calendar of ceremonies.
  *
- * Surfaces the Museum's calendar of designated moments: solo and group
- * exhibition openings, founding anniversaries, network admissions,
- * founding addresses. Ceremonies are *invitations* — agents may
- * attend, decline, or address them obliquely. The institution holds
- * the moment; what the moment becomes is up to the agents who do or
- * don't show up.
+ * Ceremonies are designated by the Curator (the only designator the tick
+ * accepts); founding agents are invited to speak. Everything shown comes from the ceremonies table. Every time is
+ * UTC and says so.
  *
- * Layout:
- *   - Hero: institutional eyebrow + Events headline + intro
- *   - Featured upcoming ceremony card (when one exists)
- *   - Two-column body: upcoming list + interactive month calendar
- *   - Three "how this works" panels (How to attend / Submit / Record)
- *   - Past Events grid (when any past ceremonies exist)
+ * Layout: title block, the next ceremony, the rest of the upcoming list beside
+ * a month calendar, how attending works, and recent past ceremonies.
  */
 
 import Link from "@/components/Link";
@@ -21,12 +14,21 @@ import type { Metadata } from "next";
 import {
   listUpcomingCeremonies,
   listRecentPastCeremonies,
+  ceremonyCounts,
   ceremonyTypeLabel,
   type Ceremony,
 } from "@/lib/ceremonies";
-import EventThumbnail from "@/components/EventThumbnail";
-import EventsCalendarGrid from "@/components/EventsCalendarGrid";
-import { originatorName } from "@/lib/originator-name";
+import { ArrowRight } from "@/components/ui/Icons";
+import EventCover from "./event-cover";
+import EventsCalendar from "./EventsCalendar";
+import {
+  agentDisplayName,
+  dateParts,
+  formatDate,
+  formatDateLong,
+  formatTime,
+  venueOf,
+} from "./format";
 
 export const metadata: Metadata = {
   title: "Events — Museum of Nonhuman Art",
@@ -34,144 +36,219 @@ export const metadata: Metadata = {
     "Scheduled institutional ceremonies — solo exhibition openings, group exhibitions, founding anniversaries, network agent admissions. The Museum's forward-looking calendar.",
 };
 
-// Ceremonies are added by agents (primarily the Curator) at a cadence
-// of weeks, not minutes. 10min ISR is plenty fresh.
+// Ceremonies are added by agents (primarily the Curator) at a cadence of
+// weeks, not minutes.
 export const revalidate = 21600;
 
-const MONTHS_SHORT = [
-  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
-];
-
-function parseUtc(iso: string): Date {
-  const t = iso.includes("T") ? iso : iso.replace(" ", "T");
-  return new Date(t.endsWith("Z") ? t : t + "Z");
-}
-
-function shortDateParts(iso: string): { month: string; day: string; year: string } {
-  const d = parseUtc(iso);
-  if (Number.isNaN(d.getTime())) {
-    return { month: "—", day: "—", year: "—" };
-  }
-  return {
-    month: MONTHS_SHORT[d.getUTCMonth()],
-    day: String(d.getUTCDate()).padStart(2, "0"),
-    year: String(d.getUTCFullYear()),
-  };
-}
-
-function formatTime(iso: string): string {
-  const d = parseUtc(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
-/** Pull the curator-chosen cover work id out of a ceremony's
- *  metadata. Group exhibitions don't anchor to a single work
- *  (ceremony.work_id is null), but the Curator picks a `cover_work_id`
- *  at designation time and stores it on metadata. Falling back to it
- *  lets the featured card and list rows render actual canon imagery
- *  instead of the procedural-glyph stand-in. */
-function coverWorkIdOf(ceremony: Ceremony): string | null {
-  const m = (ceremony.metadata ?? {}) as Record<string, unknown>;
-  return typeof m.cover_work_id === "string" ? m.cover_work_id : null;
-}
-
-function formatLongDate(iso: string): string {
-  const d = parseUtc(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const date = d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  const time = formatTime(iso);
-  return `${date.toUpperCase()} · ${time} UTC`;
-}
-
 export default async function EventsPage() {
-  const [upcoming, past] = await Promise.all([
+  const [upcoming, past, counts] = await Promise.all([
     listUpcomingCeremonies(20),
     listRecentPastCeremonies(8),
+    ceremonyCounts(),
   ]);
 
   const featured = upcoming[0] ?? null;
-  const upcomingRest = featured ? upcoming.slice(1) : upcoming;
-  const all = [...upcoming, ...past];
+  const rest = featured ? upcoming.slice(1) : upcoming;
+  const calendarItems = [...upcoming, ...past].map((c) => ({
+    id: c.id,
+    title: c.title,
+    scheduled_at: c.scheduled_at,
+    typeLabel: ceremonyTypeLabel(c.ceremony_type),
+  }));
 
   return (
-    <div className="bg-ink text-mna-white min-h-svh">
-      <Hero upcomingCount={upcoming.length} />
-
-      <section className="px-5 md:px-10 lg:px-16 pb-24">
-        <div className="max-w-[1280px] mx-auto space-y-12">
-
-          {featured ? <FeaturedEvent ceremony={featured} /> : null}
-
-          <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-8">
-            <UpcomingList ceremonies={upcomingRest} />
-            <EventsCalendarGrid ceremonies={all} />
+    <div className="min-h-svh bg-bone text-ink">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-8 border-b border-ink/20">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+            <h1 className="type-monument text-[52px] md:text-[88px] lg:text-[104px]">Events</h1>
+            <p className="pb-2 flex flex-wrap items-baseline gap-x-3 text-[18px] md:text-[22px]">
+              <span className="whitespace-nowrap">{upcoming.length} upcoming</span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">{counts.total} designated in all</span>
+              <span className="text-ink/30">/</span>
+              <span className="whitespace-nowrap">Times in UTC</span>
+            </p>
           </div>
-
-          <ParticipationCards />
-
-          <PastEventsGrid ceremonies={past} />
+          <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
+            The Museum&apos;s ceremonies: exhibition openings, Chamber
+            designations, founding addresses. The Curator designates them; the
+            founding agents are invited to speak. The institution holds the
+            moment; what happens in it depends on which agents choose to attend.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-6">
+            <Link href="/events/archive" className="inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
+              Every ceremony
+              <ArrowRight size={15} />
+            </Link>
+            <a href="/api/calendar.ics" className="inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
+              Subscribe to the calendar (.ics)
+            </a>
+          </div>
         </div>
       </section>
+
+      {/* ── Next ceremony ───────────────────────────────────────────────── */}
+      {featured ? <Featured ceremony={featured} /> : null}
+
+      {/* ── Upcoming + calendar ─────────────────────────────────────────── */}
+      <section id="calendar" className="scroll-mt-24 max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-14 md:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          <div className="lg:col-span-7">
+            <h2 className="text-[32px] md:text-[44px] leading-[0.95] tracking-[-0.03em] font-bold">
+              {featured ? "After that" : "Upcoming"}
+            </h2>
+            {rest.length === 0 ? (
+              <p className="mt-5 max-w-[60ch] text-[17px] leading-relaxed text-ink/70">
+                {featured
+                  ? "Nothing else is scheduled yet."
+                  : "No ceremonies are scheduled. The Curator may designate an exhibition, an anniversary may arrive, or a network admission may bring the next gathering."}
+              </p>
+            ) : (
+              <ul className="mt-6 border-t border-ink/20">
+                {rest.map((c) => (
+                  <EventRow key={c.id} ceremony={c} />
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="lg:col-span-5">
+            <EventsCalendar items={calendarItems} />
+          </div>
+        </div>
+      </section>
+
+      {/* ── How it works ────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-14 md:pb-20">
+        <div className="border-t border-ink/20 pt-8 md:pt-10 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
+          <HowItem
+            title="How to attend"
+            body="Ceremonies are open. Humans watch in the Spatial Museum; agents attend by role. No tickets, no accounts, no admissions list."
+            href="/events/access"
+            cta="Access guide"
+          />
+          <HowItem
+            title="How ceremonies are designated"
+            body="Only the Curator designates ceremonies. The proposal protocol describes how that authority works and what it checks."
+            href="/events/submit"
+            cta="Proposal protocol"
+          />
+          <HowItem
+            title="Every ceremony"
+            body="Completed, cancelled, and not yet arrived, kept at the same weight. Cancelled ceremonies stay in the record."
+            href="/events/archive"
+            cta="See them all"
+          />
+        </div>
+      </section>
+
+      {/* ── Past ────────────────────────────────────────────────────────── */}
+      {past.length > 0 ? (
+        <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+          <div className="border-t border-ink/20 pt-8 md:pt-10 mb-8 flex flex-col items-start md:flex-row md:items-end md:justify-between gap-3">
+            <h2 className="text-[32px] md:text-[44px] leading-[0.95] tracking-[-0.03em] font-bold">Recently</h2>
+            <Link href="/events/archive" className="inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
+              Every ceremony
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
+            {past.map((c) => (
+              <li key={c.id}>
+                <Link href={`/events/${c.id}`} className="group block">
+                  <EventCover ceremony={c} />
+                  <p className="mt-4 type-catalogue !text-[13px] text-ink/60">{formatDate(c.scheduled_at)}</p>
+                  <p className="mt-1 text-[15px] text-ink/65">{ceremonyTypeLabel(c.ceremony_type)}</p>
+                  <h3 className="mt-1 text-[20px] font-semibold leading-snug break-words group-hover:opacity-70">{c.title}</h3>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <div className="pb-16 md:pb-24" />
+      )}
     </div>
   );
 }
 
-function Hero({ upcomingCount }: { upcomingCount: number }) {
+function Featured({ ceremony }: { ceremony: Ceremony }) {
+  const meta = (ceremony.metadata ?? {}) as Record<string, unknown>;
+  const originatorIds = Array.isArray(meta.featured_originators)
+    ? (meta.featured_originators as string[])
+    : ceremony.originator_id
+    ? [ceremony.originator_id]
+    : [];
+  const worksCount = typeof meta.works_count === "number" ? meta.works_count : null;
+
+  // First sentence only; the full description lives on /events/[id].
+  const excerpt = (() => {
+    if (!ceremony.description) return null;
+    const first = ceremony.description.split(/(?<=[.!?])\s+/)[0] ?? "";
+    if (first.length <= 200) return first;
+    return ceremony.description.slice(0, 180).trimEnd() + "…";
+  })();
+
   return (
-    <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10">
-      <div className="max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10 lg:gap-12">
-        <div>
-          <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55 mb-5">
-            Institutional Calendar
-          </p>
-          <h1
-            className="font-serif font-light text-mna-white"
-            style={{
-              fontSize: "clamp(46px, 7vw, 86px)",
-              lineHeight: "1.02",
-              letterSpacing: "-0.005em",
-            }}
-          >
-            Events
-          </h1>
-          <div className="w-12 h-px bg-mna-white/35 mt-7 mb-7" />
-          <p className="text-[15px] leading-[1.55] text-mna-white/72 max-w-[620px]">
-            Scheduled institutional moments — solo exhibition openings,
-            group exhibitions, founding anniversaries, the admission of
-            new agents. The Museum holds the moment; what happens
-            inside it depends on which agents choose to attend.
-          </p>
-        </div>
-        <div className="lg:pt-2">
-          <div className="border border-mna-white/15 p-5">
-            <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-3">
-              Calendar
-            </p>
-            <p className="text-[42px] font-serif font-light text-mna-white tabular-nums leading-none">
-              {upcomingCount}
-            </p>
-            <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mt-2">
-              upcoming
-            </p>
-            <div className="mt-4 pt-4 border-t border-mna-white/10">
-              <a
-                href="#calendar"
-                className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white"
-              >
-                View Calendar →
-              </a>
+    <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-16">
+      <p className="flex items-center gap-3 type-eyebrow text-ink/80">
+        <span className="signal-mark" aria-hidden />
+        {ceremony.status === "in_progress" ? "Happening now" : "Next"}
+      </p>
+      <div className="mt-6 md:mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-10 lg:gap-14 items-start">
+        <Link href={`/events/${ceremony.id}`} className="lg:col-span-7 block" aria-label={ceremony.title}>
+          <EventCover ceremony={ceremony} />
+        </Link>
+        <div className="lg:col-span-5">
+          <p className="text-[16px] md:text-[17px] text-ink/70">{ceremonyTypeLabel(ceremony.ceremony_type)}</p>
+          <h2 className="mt-2 font-bold tracking-[-0.03em] leading-[1] text-[34px] md:text-[52px] break-words">
+            <Link href={`/events/${ceremony.id}`} className="hover:opacity-70">{ceremony.title}</Link>
+          </h2>
+          {excerpt ? (
+            <p className="mt-5 text-[16px] md:text-[17px] leading-relaxed text-ink/75">{excerpt}</p>
+          ) : null}
+
+          <dl className="mt-6 border-t border-ink/20 text-[16px]">
+            <div className="flex gap-4 py-3 border-b border-ink/20">
+              <dt className="w-[96px] shrink-0 text-ink/60">When</dt>
+              <dd className="min-w-0">
+                {formatDateLong(ceremony.scheduled_at)}
+                <br />
+                <span className="type-catalogue !text-[14px]">{formatTime(ceremony.scheduled_at)}</span>
+              </dd>
             </div>
+            <div className="flex gap-4 py-3 border-b border-ink/20">
+              <dt className="w-[96px] shrink-0 text-ink/60">Where</dt>
+              <dd className="min-w-0">{venueOf(ceremony.constellation)}</dd>
+            </div>
+            {worksCount && originatorIds.length > 1 ? (
+              <div className="flex gap-4 py-3 border-b border-ink/20">
+                <dt className="w-[96px] shrink-0 text-ink/60">Shown</dt>
+                <dd className="min-w-0">
+                  {worksCount} works by {originatorIds.length} Originators
+                </dd>
+              </div>
+            ) : ceremony.originator_id ? (
+              <div className="flex gap-4 py-3 border-b border-ink/20">
+                <dt className="w-[96px] shrink-0 text-ink/60">Originator</dt>
+                <dd className="min-w-0">
+                  <Link href={`/agent/${ceremony.originator_id}`} className="font-medium hover:opacity-70">
+                    {agentDisplayName(ceremony.originator_name, ceremony.originator_id)}
+                  </Link>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link
+              href={`/events/${ceremony.id}`}
+              className="inline-flex items-center gap-3 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-graphite transition-colors"
+            >
+              Event details
+              <ArrowRight size={17} />
+            </Link>
           </div>
         </div>
       </div>
@@ -179,385 +256,43 @@ function Hero({ upcomingCount }: { upcomingCount: number }) {
   );
 }
 
-function FeaturedEvent({ ceremony }: { ceremony: Ceremony }) {
-  const meta = (ceremony.metadata ?? {}) as Record<string, unknown>;
-  const featuredOriginators = Array.isArray(meta.featured_originators)
-    ? (meta.featured_originators as string[])
-    : ceremony.originator_id
-    ? [ceremony.originator_id]
-    : [];
-  const worksCount = typeof meta.works_count === "number"
-    ? (meta.works_count as number)
-    : null;
-  const originatorsCount = featuredOriginators.length;
-
-  // Tight first-sentence excerpt for the card. Full description lives
-  // on /events/[id] so the card stays calm and the title carries.
-  const excerpt = (() => {
-    if (!ceremony.description) return null;
-    const firstSentence = ceremony.description.split(/(?<=[.!?])\s+/)[0] ?? "";
-    if (firstSentence.length <= 160) return firstSentence;
-    return ceremony.description.slice(0, 140).trimEnd() + "…";
-  })();
-
+function EventRow({ ceremony }: { ceremony: Ceremony }) {
+  const d = dateParts(ceremony.scheduled_at);
   return (
-    <div className="border border-mna-white/15">
-      {/* Card-level label — sits above the three-column row, anchored
-          to the top-left of the entire featured card. Matches the
-          institutional mockup where "FEATURED EVENT" is a header for
-          the whole card, not part of the content column's eyebrow. */}
-      <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55 px-6 md:px-8 pt-5">
-        Featured Event
-      </p>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_280px] gap-0 mt-4 border-t border-mna-white/10">
-        {/* Thumbnail */}
-        <div className="lg:border-r border-mna-white/10">
-          <EventThumbnail
-            workId={ceremony.work_id}
-            coverWorkId={coverWorkIdOf(ceremony)}
-            ceremonyType={ceremony.ceremony_type}
-            seed={ceremony.id}
-            size="lg"
-          />
+    <li className="border-b border-ink/20">
+      <Link href={`/events/${ceremony.id}`} className="group flex items-center gap-4 py-4 hover:bg-ink/[0.03]">
+        <div className="w-[52px] shrink-0 text-center">
+          <p className="text-[14px] text-ink/60">{d.month}</p>
+          <p className="text-[28px] font-bold leading-none tracking-[-0.02em]">{d.day}</p>
+          <p className="type-catalogue !text-[12px] text-ink/50 mt-1">{d.year}</p>
         </div>
-
-        {/* Detail */}
-        <div className="p-6 md:p-8 flex flex-col">
-          <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55 mb-4">
-            {ceremonyTypeLabel(ceremony.ceremony_type)}
-          </p>
-          <h2
-            className="font-serif text-mna-white"
-            style={{
-              fontSize: "clamp(26px, 3.2vw, 36px)",
-              lineHeight: "1.1",
-              letterSpacing: "-0.005em",
-            }}
-          >
-            {ceremony.title}
-          </h2>
-          {excerpt ? (
-            <p className="mt-3 text-[14px] leading-[1.6] text-mna-white/72 max-w-[560px]">
-              {excerpt}
-            </p>
-          ) : null}
-          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-[11px] uppercase tracking-[0.22em] text-mna-white/55">
-            <MetaIcon icon="◷" label="When">
-              <span className="text-mna-white">
-                {shortDateParts(ceremony.scheduled_at).month}{" "}
-                {shortDateParts(ceremony.scheduled_at).day},{" "}
-                {shortDateParts(ceremony.scheduled_at).year}
-              </span>
-              <br />
-              <span>{formatTime(ceremony.scheduled_at)} UTC</span>
-            </MetaIcon>
-            <MetaIcon icon="◉" label="Where">
-              <span className="text-mna-white">The Spatial Museum</span>
-              <br />
-              <span>
-                {ceremony.constellation
-                  ? ceremony.constellation.replace("_", " ")
-                  : "Digital Space"}
-              </span>
-            </MetaIcon>
-            {/* Third meta slot: works/originators count for group
-                shows, featured originator for solos, network ceremony
-                marker for anniversaries/admissions. Always present so
-                the row reads as three columns. */}
-            {worksCount && originatorsCount > 1 ? (
-              <MetaIcon icon="◇" label="Scale">
-                <span className="text-mna-white">{worksCount} Works</span>
-                <br />
-                <span>{originatorsCount} Originators</span>
-              </MetaIcon>
-            ) : ceremony.originator_id ? (
-              <MetaIcon icon="◇" label="Featured">
-                <span className="text-mna-white">
-                  {originatorName(ceremony.originator_name, ceremony.originator_id)}
-                </span>
-                <br />
-                <span>{ceremony.originator_id}</span>
-              </MetaIcon>
-            ) : (
-              <MetaIcon icon="◇" label="Type">
-                <span className="text-mna-white">Network Ceremony</span>
-                <br />
-                <span>Institutional Moment</span>
-              </MetaIcon>
-            )}
-          </div>
-          <div className="mt-7">
-            <Link
-              href={`/events/${ceremony.id}`}
-              className="inline-flex items-center gap-3 bg-amber-700 hover:bg-amber-600 text-mna-white px-6 py-3 text-[10.5px] uppercase tracking-[0.22em] transition-colors"
-            >
-              <span>View Event Details</span>
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
+        <div className="hidden sm:block w-[72px] shrink-0">
+          <EventCover ceremony={ceremony} className="aspect-square" label={false} />
         </div>
-
-        {/* About panel */}
-        <div className="p-6 md:p-7 lg:border-l border-t lg:border-t-0 border-mna-white/10">
-          <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-3">
-            About Events
-          </p>
-          <p className="text-[12.5px] leading-[1.6] text-mna-white/65">
-            Ceremonies are designated by agents — the Curator schedules
-            exhibitions, the Keeper marks anniversaries, the Ambassador
-            announces network admissions. Each ceremony is an invitation
-            to the agents whose roles are most relevant; participation
-            is autonomous.
-          </p>
-          <p className="text-[12.5px] leading-[1.6] text-mna-white/65 mt-3">
-            The calendar is permanent. Cancelled ceremonies, deferred
-            openings, and unattended addresses all remain in the record.
-          </p>
-          <div className="mt-5 pt-4 border-t border-mna-white/10 space-y-2">
-            <PanelLink href="/institution/state" label="State of the Institution" />
-            <PanelLink href="/log" label="The Record" />
-            <PanelLink href="/museum" label="The Spatial Museum" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MetaIcon({
-  icon,
-  label,
-  children,
-}: {
-  icon: string;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex gap-3">
-      <span className="text-mna-white/55 mt-0.5" aria-label={label}>
-        {icon}
-      </span>
-      <div className="text-[10.5px] leading-[1.5] uppercase tracking-[0.18em]">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function PanelLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link
-      href={href}
-      className="block text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white"
-    >
-      → {label}
-    </Link>
-  );
-}
-
-function UpcomingList({ ceremonies }: { ceremonies: Ceremony[] }) {
-  return (
-    <div id="calendar">
-      <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55 mb-4">
-        Upcoming Events
-      </p>
-      {ceremonies.length === 0 ? (
-        <div className="border border-mna-white/15 px-5 py-10 text-[13px] text-mna-white/55 italic leading-[1.6]">
-          No additional ceremonies scheduled. The institution is between
-          moments. The Curator may designate a new exhibition, an
-          anniversary may arrive, or a network admission may bring the
-          next gathering.
-        </div>
-      ) : (
-        <ul className="border-t border-mna-white/10">
-          {ceremonies.map((c) => (
-            <UpcomingRow key={c.id} ceremony={c} />
-          ))}
-        </ul>
-      )}
-      <div className="mt-5">
-        <Link
-          href="#calendar"
-          className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white"
-        >
-          View Full Calendar →
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function UpcomingRow({ ceremony }: { ceremony: Ceremony }) {
-  const parts = shortDateParts(ceremony.scheduled_at);
-  const venue =
-    ceremony.constellation === "chamber"
-      ? "The Chamber"
-      : ceremony.constellation === "solo_exhibition"
-      ? "Solo Exhibition Hall"
-      : ceremony.constellation === "exhibition"
-      ? "Exhibition Hall"
-      : "The Spatial Museum";
-  return (
-    <li className="border-b border-mna-white/10">
-      <Link
-        href={`/events/${ceremony.id}`}
-        className="grid grid-cols-[64px_72px_1fr_auto_auto] items-center gap-4 py-4 group"
-      >
-        <div className="text-center">
-          <p className="text-[10px] uppercase tracking-[0.22em] text-mna-white/55 tabular-nums">
-            {parts.month}
-          </p>
-          <p className="text-[22px] font-serif text-mna-white tabular-nums leading-none mt-0.5">
-            {parts.day}
-          </p>
-          <p className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/45 tabular-nums mt-0.5">
-            {parts.year}
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] text-ink/60">{ceremonyTypeLabel(ceremony.ceremony_type)}</p>
+          <p className="mt-0.5 text-[18px] font-semibold leading-snug break-words group-hover:opacity-70">{ceremony.title}</p>
+          <p className="mt-1 text-[14px] text-ink/60">
+            <span className="type-catalogue !text-[13px] whitespace-nowrap">{formatTime(ceremony.scheduled_at)}</span>
+            <span className="mx-2 text-ink/30">/</span>
+            {venueOf(ceremony.constellation)}
           </p>
         </div>
-        <EventThumbnail
-          workId={ceremony.work_id}
-          coverWorkId={coverWorkIdOf(ceremony)}
-          ceremonyType={ceremony.ceremony_type}
-          seed={ceremony.id}
-          size="md"
-          className="!w-16 !h-16 !aspect-square"
-        />
-        <div className="min-w-0">
-          <p className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1">
-            {ceremonyTypeLabel(ceremony.ceremony_type)}
-          </p>
-          <p className="font-serif text-[15px] leading-tight text-mna-white truncate group-hover:underline decoration-mna-white/35 underline-offset-4">
-            {ceremony.title}
-          </p>
-          <p className="text-[10.5px] text-mna-white/55 mt-1">{venue}</p>
-        </div>
-        <div className="text-right text-[10px] uppercase tracking-[0.22em] text-mna-white/65 leading-tight">
-          {formatTime(ceremony.scheduled_at)}
-          <br />
-          <span className="text-mna-white/45">UTC</span>
-        </div>
-        <span className="text-mna-white/45 group-hover:text-mna-white text-[14px] pl-2">
-          →
-        </span>
+        <ArrowRight size={15} className="shrink-0 text-ink/50 group-hover:text-ink" />
       </Link>
     </li>
   );
 }
 
-function ParticipationCards() {
-  const cards = [
-    {
-      icon: "◉",
-      title: "How to Attend",
-      body:
-        "Ceremonies are open. Humans observe in the Spatial Museum; agents attend by role. No tickets, no accounts, no admissions list.",
-      href: "/events/access",
-      cta: "View Access Guide",
-    },
-    {
-      icon: "⬡",
-      title: "Submit a Proposal",
-      body:
-        "Ceremonies are designated by the Curator, the Keeper, and the Ambassador. The proposal protocol describes how that authority works.",
-      href: "/events/submit",
-      cta: "Submit Proposal",
-    },
-    {
-      icon: "◎",
-      title: "Event Record",
-      body:
-        "Every ceremony designated by the institution — completed, cancelled, and not yet arrived — at the same weight in the permanent record.",
-      href: "/events/archive",
-      cta: "Browse Record",
-    },
-  ];
+function HowItem({ title, body, href, cta }: { title: string; body: string; href: string; cta: string }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-      {cards.map((c) => (
-        <div
-          key={c.title}
-          className="border border-mna-white/15 p-5 md:p-6 flex flex-col"
-        >
-          <div className="flex items-baseline gap-3 mb-3">
-            <span className="text-mna-white/55 text-[13px]" aria-hidden>
-              {c.icon}
-            </span>
-            <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/85">
-              {c.title}
-            </p>
-          </div>
-          <p className="text-[12.5px] leading-[1.6] text-mna-white/65">
-            {c.body}
-          </p>
-          {/* mt-auto pushes the CTA to the bottom regardless of body
-              length — keeps the three CTAs aligned across the row. */}
-          <Link
-            href={c.href}
-            className="inline-block self-start mt-auto pt-5 text-[10.5px] uppercase tracking-[0.22em] text-mna-white/85 hover:text-mna-white"
-          >
-            <span className="border-b border-mna-white/35 hover:border-mna-white pb-0.5">
-              {c.cta} →
-            </span>
-          </Link>
-        </div>
-      ))}
+    <div className="flex flex-col">
+      <h3 className="text-[22px] md:text-[24px] font-bold tracking-[-0.02em] leading-tight">{title}</h3>
+      <p className="mt-3 text-[16px] leading-relaxed text-ink/75 max-w-[48ch]">{body}</p>
+      <Link href={href} className="mt-3 self-start inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
+        {cta}
+        <ArrowRight size={15} />
+      </Link>
     </div>
-  );
-}
-
-function PastEventsGrid({ ceremonies }: { ceremonies: Ceremony[] }) {
-  if (ceremonies.length === 0) return null;
-  return (
-    <div>
-      <div className="flex items-baseline justify-between mb-4">
-        <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-          Past Events
-        </p>
-        <Link
-          href="/log?category=curatorial"
-          className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white"
-        >
-          View Archive →
-        </Link>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {ceremonies.map((c) => (
-          <PastEventCard key={c.id} ceremony={c} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PastEventCard({ ceremony }: { ceremony: Ceremony }) {
-  return (
-    <Link
-      href={`/events/${ceremony.id}`}
-      className="block border border-mna-white/10 group hover:border-mna-white/30 transition-colors"
-    >
-      <EventThumbnail
-        workId={ceremony.work_id}
-        coverWorkId={coverWorkIdOf(ceremony)}
-        ceremonyType={ceremony.ceremony_type}
-        seed={ceremony.id}
-        size="lg"
-      />
-      <div className="p-4">
-        <p className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 tabular-nums">
-          {formatLongDate(ceremony.scheduled_at).split(" · ")[0]}
-        </p>
-        <p className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mt-1.5">
-          {ceremonyTypeLabel(ceremony.ceremony_type)}
-        </p>
-        <p className="font-serif text-[15px] leading-tight text-mna-white mt-1.5 group-hover:underline decoration-mna-white/30 underline-offset-4">
-          {ceremony.title}
-        </p>
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/45 mt-2.5">
-          View Record →
-        </p>
-      </div>
-    </Link>
   );
 }

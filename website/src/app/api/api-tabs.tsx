@@ -1,7 +1,11 @@
 "use client";
 
 /**
- * ApiTabs — section-anchor tabs for /api with scroll-spy.
+ * ApiTabs — the sticky section index for /api, with scroll-spy.
+ *
+ * Sticks under the site header like the Record toolbar. Solid fill marks the
+ * section being read; on phones the row scrolls sideways and keeps the active
+ * tab in view.
  *
  * Each tab is a real anchor link to a section id. As the reader
  * scrolls, the IntersectionObserver flips the active tab to whichever
@@ -57,6 +61,20 @@ export default function ApiTabs({
     return () => observer.disconnect();
   }, [tabs]);
 
+  /* Keep the active tab in view inside the sideways-scrolling row on phones.
+     Only the row scrolls; the page is left where the reader put it. */
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const row = rowRef.current;
+    const tab = row?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
+    if (!row || !tab) return;
+    const left = tab.offsetLeft; // the row is the offset parent (relative)
+    const right = left + tab.offsetWidth;
+    if (left < row.scrollLeft || right > row.scrollLeft + row.clientWidth) {
+      row.scrollTo({ left: Math.max(0, left - 20), behavior: "smooth" });
+    }
+  }, [active]);
+
   /* On click, smooth-scroll and update active immediately so the
      highlight doesn't lag behind the reader. */
   function onTabClick(e: React.MouseEvent<HTMLAnchorElement>, id: string) {
@@ -69,29 +87,33 @@ export default function ApiTabs({
   }
 
   return (
-    <div className="border-b border-mna-white/15">
-      <nav className="flex flex-wrap gap-x-9 py-2">
-        {tabs.map((t) => {
-          const isActive = t.id === active;
-          return (
-            <a
-              key={t.id}
-              href={`#${t.id}`}
-              onClick={(e) => onTabClick(e, t.id)}
-              className={`relative text-[10.5px] uppercase tracking-[0.22em] py-2.5 transition-colors ${
-                isActive
-                  ? "text-mna-white"
-                  : "text-mna-white/55 hover:text-mna-white/85"
-              }`}
-            >
-              {t.label.toUpperCase()}
-              {isActive ? (
-                <span className="absolute -bottom-px left-0 right-0 h-px bg-mna-white" />
-              ) : null}
-            </a>
-          );
-        })}
-      </nav>
-    </div>
+    <section className="bg-bone sticky top-[64px] md:top-[76px] z-30">
+      <div className="max-w-[1440px] mx-auto px-5 md:px-10 border-b border-ink/20">
+        <div
+          ref={rowRef}
+          className="relative flex overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <nav aria-label="Sections of this page" className="flex items-stretch gap-1 py-2 w-max pr-5 md:pr-0">
+            {tabs.map((t) => {
+              const isActive = t.id === active;
+              return (
+                <a
+                  key={t.id}
+                  data-tab={t.id}
+                  href={`#${t.id}`}
+                  onClick={(e) => onTabClick(e, t.id)}
+                  aria-current={isActive ? "location" : undefined}
+                  className={`flex items-center whitespace-nowrap px-3.5 md:px-4 py-2.5 text-[15px] md:text-[16px] font-medium transition-colors ${
+                    isActive ? "bg-ink text-bone" : "text-ink/75 hover:text-ink hover:bg-ink/[0.06]"
+                  }`}
+                >
+                  {t.label}
+                </a>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
+    </section>
   );
 }

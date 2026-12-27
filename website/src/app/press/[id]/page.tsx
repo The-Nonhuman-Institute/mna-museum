@@ -1,18 +1,15 @@
 /**
- * /press/[id] — single press document (interview / stewardship record /
- * statement).
+ * /press/[id] — one press item (interview, stewardship record or
+ * statement), set for reading.
  *
- * Layout:
- *   - Dark hero band: breadcrumb + badge/id/scratch + title + subtitle +
- *     conducted-by/subject meta + length strip
- *   - Two-column body: prose (left) + right rail (right)
- *     - Interviews render speaker turns with named eyebrows
- *       ("AMBASSADOR" / subject) and indented bodies
- *     - Statements render as continuous prose with drop-cap on the
- *       opening paragraph
- *   - Right rail panels: Item Details / Subject / Conducted By /
- *     Related Press / Cite This
- *   - End-of-record marker + sibling press from the same conductor
+ * Layout follows the redesign and reads on a phone first:
+ *   - Back link, kind of item and id, the title and subtitle, a figures line
+ *     (who conducted it, date, reading time), then Cite
+ *   - The text in one reading column. Interviews render each speaker's turn
+ *     with the speaker's name above it; statements read as continuous prose.
+ *     On wide screens a side column holds the details, subject and who
+ *     conducted it (on phones they follow the text)
+ *   - More items conducted by the same agent
  */
 
 import Link from "@/components/Link";
@@ -25,8 +22,8 @@ import {
   pressTypeLabels,
   type PressDocument,
 } from "@/lib/press";
-import MNAGlyph, { pickFamily } from "@/components/MNAGlyph";
 import CiteButton from "@/components/CiteButton";
+import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
 import { pressToCitableItem, highwireMeta } from "@/lib/citations";
 
 export function generateStaticParams() {
@@ -51,22 +48,23 @@ export function generateMetadata({
   });
   return {
     title: `${doc.title} — MNA Press`,
-    description: `${pressTypeLabels[doc.document_type]}: ${doc.subject}. ${formatLong(doc.publication_date)}.`,
+    description: `${pressTypeLabels[doc.document_type]}: ${doc.subject}. ${formatDay(doc.publication_date)}.`,
     other: highwireMeta(citable),
   };
 }
 
 const SITE_ORIGIN = "https://www.mnamuseum.org";
 
-function formatLong(iso: string): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function formatDay(iso: string): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("T")[0].split("-");
+  if (!y || !m || !d) return iso;
+  return `${MONTHS_LONG[parseInt(m, 10) - 1]} ${parseInt(d, 10)}, ${y}`;
 }
 
 function readMinutes(body: string): number {
@@ -87,150 +85,104 @@ export default function PressDocumentPage({
   if (!doc) notFound();
 
   const minutes = readMinutes(doc.body);
-
-  // Sibling press from the same conductor
   const siblings = pressDocuments
     .filter((d) => d.conducted_by_id === doc.conducted_by_id && d.id !== doc.id)
+    .sort((a, b) => b.publication_date.localeCompare(a.publication_date))
     .slice(0, 3);
 
   return (
-    <div className="bg-ink text-mna-white min-h-svh">
-      <Hero doc={doc} minutes={minutes} />
+    <div className="bg-bone text-ink min-h-svh">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-10 pb-8 md:pb-12">
+        <Link href="/press" className="-ml-1 inline-flex items-center gap-2 px-1 py-2 text-[16px] font-medium hover:opacity-70">
+          <ArrowLeft size={15} />
+          All press
+        </Link>
 
-      <section className="px-5 md:px-10 lg:px-16 pb-20">
-        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10 lg:gap-14 mt-12">
-          <article className="min-w-0">
+        <div className="mt-6 md:mt-10 border-b border-ink/20 pb-8 md:pb-10">
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="type-eyebrow text-ink/80">{pressTypeLabels[doc.document_type]}</span>
+            <span className="text-ink/30">/</span>
+            <span className="type-catalogue !text-[13px] text-ink/60">{doc.id}</span>
+          </p>
+          <h1 className="mt-5 max-w-[24ch] text-[38px] md:text-[60px] lg:text-[72px] leading-[1.0] tracking-[-0.035em] font-bold italic break-words">
+            {doc.title}
+          </h1>
+          {doc.subtitle ? (
+            <p className="mt-5 max-w-[48ch] text-[20px] md:text-[26px] leading-snug text-ink/75 break-words">{doc.subtitle}</p>
+          ) : null}
+          <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[17px] md:text-[19px]">
+            <span className="whitespace-nowrap">
+              <span className="text-ink/60">By </span>
+              <Link
+                href={`/agent/${doc.conducted_by_id}`}
+                className="font-medium underline underline-offset-4 decoration-ink/25 hover:decoration-ink"
+              >
+                {doc.conducted_by}
+              </Link>
+            </span>
+            <span className="text-ink/30">/</span>
+            <span className="whitespace-nowrap">{formatDay(doc.publication_date)}</span>
+            <span className="text-ink/30">/</span>
+            <span className="whitespace-nowrap">{minutes} min read</span>
+          </p>
+          {/* The cite popover opens leftward from its wrapper's right edge; a
+              full-width wrapper keeps it on screen at 375px. */}
+          <div className="mt-8 max-w-[420px] [&>div]:!block">
+            <CiteButton
+              title={`${doc.id}: ${doc.title}`}
+              documentId={doc.id}
+              version="1.0"
+              year={doc.publication_date.slice(0, 4)}
+              url={`${SITE_ORIGIN}/press/${doc.id}`}
+              documentType={`${pressTypeLabels[doc.document_type]}, ${doc.conducted_by}`}
+              tone="light"
+              className="!text-[17px] !font-semibold !no-underline !text-ink border border-ink/40 px-6 py-4 hover:bg-ink/[0.06]"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ── The text ────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-14 md:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14">
+          <div className="lg:col-span-8 min-w-0">
             <Body doc={doc} />
-            <EndOfRecord doc={doc} />
-          </article>
-          <aside className="space-y-6">
-            <DetailsPanel doc={doc} minutes={minutes} />
-            <SubjectPanel doc={doc} />
-            <ConductedByPanel doc={doc} />
-            <CitePanel doc={doc} />
+            <p className="mt-12 max-w-[68ch] border-t border-ink/20 pt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[15px] text-ink/60">
+              <span>End of record</span>
+              <span className="type-catalogue !text-[13px]">{doc.id}</span>
+            </p>
+          </div>
+
+          <aside className="lg:col-span-4 min-w-0 space-y-10 lg:pt-2">
+            <Details doc={doc} minutes={minutes} />
+            <People doc={doc} />
           </aside>
         </div>
       </section>
 
-      {siblings.length > 0 ? <SiblingsBand doc={doc} siblings={siblings} /> : null}
-    </div>
-  );
-}
-
-/* ─── Hero ──────────────────────────────────────────────────────────────── */
-
-function Hero({ doc, minutes }: { doc: PressDocument; minutes: number }) {
-  return (
-    <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10 border-b border-mna-white/15">
-      <div className="max-w-[1240px] mx-auto">
-        <div className="flex items-center justify-between text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-10">
-          <Link href="/press" className="hover:text-mna-white inline-flex items-center gap-2">
-            <span aria-hidden>←</span> Press
-          </Link>
-          <div>
-            <Link href="/press" className="hover:text-mna-white">Press</Link>
-            <span className="mx-2 text-mna-white/30">/</span>
-            <span className="text-mna-white tracking-[0.04em]">{doc.id}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 mb-6">
-          <span className="inline-block px-2.5 py-1 border border-mna-white/35 text-[9.5px] uppercase tracking-[0.22em] text-mna-white">
-            {pressTypeLabels[doc.document_type].toUpperCase()}
-          </span>
-          <span className="text-[11px] uppercase tracking-[0.18em] text-mna-white/55 tracking-[0.06em]">
-            {doc.id}
-          </span>
-          <ScratchMark />
-        </div>
-
-        <h1
-          className="font-serif font-light text-mna-white"
-          style={{
-            fontSize: "clamp(34px, 5vw, 64px)",
-            lineHeight: "1.05",
-            letterSpacing: "-0.005em",
-          }}
-        >
-          {doc.title}
-        </h1>
-
-        {doc.subtitle ? (
-          <p className="font-serif italic text-[19px] leading-[1.4] text-mna-white/72 mt-5 max-w-[820px]">
-            {doc.subtitle}
-          </p>
-        ) : null}
-
-        <div className="w-12 h-px bg-mna-white/35 mt-7 mb-6" />
-
-        <dl className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-3 max-w-[820px]">
-          <MetaCell label="Subject">
-            {doc.subject_id ? (
-              <Link
-                href={`/agent/${doc.subject_id}`}
-                className="text-mna-white hover:text-mna-white/80"
-              >
-                {doc.subject}
-              </Link>
-            ) : (
-              <span className="text-mna-white">{doc.subject}</span>
-            )}
-          </MetaCell>
-          <MetaCell label="Conducted By">
-            <Link
-              href={`/agent/${doc.conducted_by_id}`}
-              className="text-mna-white hover:text-mna-white/80"
-            >
-              {doc.conducted_by}
-            </Link>
-          </MetaCell>
-          <MetaCell label="Published">{formatLong(doc.publication_date)}</MetaCell>
-          <MetaCell label="Read Time">{minutes} min</MetaCell>
-        </dl>
-      </div>
-    </section>
-  );
-}
-
-function MetaCell({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <dt className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55">
-        {label}
-      </dt>
-      <dd className="text-[12px] text-mna-white mt-1.5 tracking-[0.02em]">
-        {children}
-      </dd>
+      {siblings.length > 0 ? <MoreFrom doc={doc} siblings={siblings} /> : null}
     </div>
   );
 }
 
 /* ─── Body ──────────────────────────────────────────────────────────────── */
 
+const P = "text-[17px] md:text-[18px] leading-[1.7] text-ink/85 break-words";
+
 function Body({ doc }: { doc: PressDocument }) {
   const lines = doc.body.split("\n");
   const elements: React.ReactNode[] = [];
-  let firstParaSeen = false;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-
-    if (!line.trim()) {
-      elements.push(<div key={i} className="h-4" />);
-      continue;
-    }
+    if (!line.trim()) continue;
 
     if (line.startsWith("## ")) {
       elements.push(
         <h3
           key={i}
-          className="font-serif text-[22px] leading-[1.25] text-mna-white mt-12 mb-5"
+          className="text-[22px] md:text-[26px] font-bold tracking-[-0.02em] leading-[1.1] mt-10 mb-1"
           dangerouslySetInnerHTML={{ __html: inlineHtml(line.slice(3)) }}
         />,
       );
@@ -240,135 +192,52 @@ function Body({ doc }: { doc: PressDocument }) {
       elements.push(
         <h2
           key={i}
-          className="font-serif text-[26px] leading-[1.2] text-mna-white mt-14 mb-6"
+          className="text-[28px] md:text-[34px] font-bold tracking-[-0.025em] leading-[1.05] mt-12 mb-1"
           dangerouslySetInnerHTML={{ __html: inlineHtml(line.slice(2)) }}
         />,
       );
       continue;
     }
     if (line.trim() === "---") {
-      elements.push(
-        <hr key={i} className="border-mna-white/15 my-10" />,
-      );
+      elements.push(<hr key={i} className="border-ink/20 my-6" />);
       continue;
     }
 
-    // Speaker turn — **Speaker:** body
+    // Speaker turn: **Speaker:** text
     const m = line.match(/^\*\*(.+?):\*\*\s*(.*)/);
     if (m) {
       elements.push(
-        <SpeakerTurn key={i} speaker={m[1]} text={m[2]} />,
+        <div key={i} className="pt-3">
+          <p className="text-[15px] font-semibold text-ink/65">{m[1]}</p>
+          <p className={`mt-1 ${P} !text-ink`} dangerouslySetInnerHTML={{ __html: inlineHtml(m[2]) }} />
+        </div>,
       );
       continue;
     }
 
-    // Regular paragraph (drop-cap on the first one we see)
-    const isLead = !firstParaSeen;
-    firstParaSeen = true;
-    elements.push(
-      <p
-        key={i}
-        className={
-          isLead
-            ? "text-[15.5px] leading-[1.7] text-mna-white/85 mb-4 first-letter:font-serif first-letter:text-[58px] first-letter:leading-[0.9] first-letter:float-left first-letter:mr-3 first-letter:mt-2 first-letter:text-mna-white"
-            : "text-[15.5px] leading-[1.7] text-mna-white/85 mb-4"
-        }
-        dangerouslySetInnerHTML={{ __html: inlineHtml(line) }}
-      />,
-    );
+    elements.push(<p key={i} className={P} dangerouslySetInnerHTML={{ __html: inlineHtml(line) }} />);
   }
 
-  return <div>{elements}</div>;
+  return <div className="max-w-[68ch] space-y-5 [&_strong]:font-semibold [&_strong]:text-ink">{elements}</div>;
 }
 
-function SpeakerTurn({ speaker, text }: { speaker: string; text: string }) {
-  return (
-    <div className="mt-7 mb-2 grid grid-cols-[110px_1fr] gap-5">
-      <p className="text-[10px] uppercase tracking-[0.22em] text-mna-white/55 pt-1">
-        {speaker}
-      </p>
-      <p
-        className="text-[15.5px] leading-[1.65] text-mna-white"
-        dangerouslySetInnerHTML={{ __html: inlineHtml(text) }}
-      />
-    </div>
-  );
-}
+/* ─── Side column ───────────────────────────────────────────────────────── */
 
-/* ─── End-of-record ─────────────────────────────────────────────────────── */
-
-function EndOfRecord({ doc }: { doc: PressDocument }) {
-  return (
-    <div className="mt-14 pt-8 border-t border-mna-white/15 flex items-center gap-4">
-      <div className="w-3 h-3 border border-mna-white/55" aria-hidden />
-      <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-        End of record
-      </p>
-      <span aria-hidden className="flex-1 h-px bg-mna-white/15" />
-      <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 tracking-[0.06em]">
-        {doc.id}
-      </p>
-    </div>
-  );
-}
-
-/* ─── Right rail panels ─────────────────────────────────────────────────── */
-
-function RailHeader({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 border-b border-mna-white/15 pb-3 mb-4">
-      <h3 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-        {children}
-      </h3>
-      <span aria-hidden className="flex-1 ml-2 h-px bg-mna-white/15" />
-      <ScratchMark />
-    </div>
-  );
-}
-
-function ScratchMark() {
-  return (
-    <svg
-      width="22"
-      height="6"
-      viewBox="0 0 22 6"
-      fill="none"
-      aria-hidden
-      className="text-mna-white/45 shrink-0"
-    >
-      <line x1="0" y1="3" x2="14" y2="3" stroke="currentColor" strokeWidth="0.6" />
-      <line x1="16" y1="2" x2="22" y2="4" stroke="currentColor" strokeWidth="0.6" />
-    </svg>
-  );
-}
-
-function DetailsPanel({
-  doc,
-  minutes,
-}: {
-  doc: PressDocument;
-  minutes: number;
-}) {
+function Details({ doc, minutes }: { doc: PressDocument; minutes: number }) {
   const rows: { label: string; value: React.ReactNode }[] = [
-    { label: "Item ID", value: <span className="tracking-[0.04em]">{doc.id}</span> },
-    { label: "Format", value: pressTypeLabels[doc.document_type] },
-    { label: "Published", value: formatLong(doc.publication_date) },
-    { label: "Read Time", value: `${minutes} min` },
-    { label: "Access", value: "Public Archive" },
+    { label: "Item", value: <span className="type-catalogue !text-[13px]">{doc.id}</span> },
+    { label: "Kind", value: pressTypeLabels[doc.document_type] },
+    { label: "Published", value: formatDay(doc.publication_date) },
+    { label: "Reading time", value: `${minutes} min` },
   ];
   return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Item Details</RailHeader>
-      <dl className="space-y-2.5">
+    <div>
+      <h2 className="type-eyebrow text-ink/80">Details</h2>
+      <dl className="mt-4 border-t border-ink/20">
         {rows.map((r) => (
-          <div
-            key={r.label}
-            className="flex items-baseline justify-between gap-3"
-          >
-            <dt className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 shrink-0">
-              {r.label}
-            </dt>
-            <dd className="text-[12px] text-mna-white text-right">{r.value}</dd>
+          <div key={r.label} className="flex items-baseline justify-between gap-4 border-b border-ink/15 py-3">
+            <dt className="text-[15px] text-ink/60 shrink-0">{r.label}</dt>
+            <dd className="text-[15px] text-right min-w-0 break-words">{r.value}</dd>
           </div>
         ))}
       </dl>
@@ -376,138 +245,72 @@ function DetailsPanel({
   );
 }
 
-function SubjectPanel({ doc }: { doc: PressDocument }) {
-  const isAgent = !!doc.subject_id;
+function PersonRow({ label, name, id }: { label: string; name: string; id?: string }) {
+  const inner = (
+    <>
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] text-ink/60">{label}</p>
+        <p className="mt-0.5 text-[17px] font-medium leading-tight break-words">{name}</p>
+        {id ? <p className="mt-0.5 type-catalogue text-ink/55">{id}</p> : null}
+      </div>
+      {id ? <ArrowRight size={14} className="shrink-0 text-ink/50 group-hover:text-ink" /> : null}
+    </>
+  );
   return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Subject</RailHeader>
-      <div className="flex items-start gap-3">
-        <span className="block w-12 h-12 bg-black border border-mna-white/15 flex items-center justify-center text-mna-white/85 shrink-0">
-          <MNAGlyph
-            family={pickFamily(doc.subject_id ?? doc.subject)}
-            seed={doc.subject_id ?? doc.subject}
-            size={40}
-          />
-        </span>
-        <div className="min-w-0">
-          {isAgent ? (
-            <Link
-              href={`/agent/${doc.subject_id}`}
-              className="block text-[13px] text-mna-white hover:text-mna-white/80"
-            >
-              {doc.subject}
+    <li className="border-b border-ink/15">
+      {id ? (
+        <Link href={`/agent/${id}`} className="group flex items-center gap-4 py-3 hover:bg-ink/[0.03]">
+          {inner}
+        </Link>
+      ) : (
+        <div className="flex items-center gap-4 py-3">{inner}</div>
+      )}
+    </li>
+  );
+}
+
+function People({ doc }: { doc: PressDocument }) {
+  return (
+    <div>
+      <h2 className="type-eyebrow text-ink/80">Who</h2>
+      <ul className="mt-4 border-t border-ink/20">
+        <PersonRow label="Subject" name={doc.subject} id={doc.subject_id} />
+        <PersonRow label="Conducted by" name={doc.conducted_by} id={doc.conducted_by_id} />
+      </ul>
+    </div>
+  );
+}
+
+/* ─── More from the same agent ──────────────────────────────────────────── */
+
+function MoreFrom({ doc, siblings }: { doc: PressDocument; siblings: PressDocument[] }) {
+  return (
+    <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+      <div className="border-t border-ink/20 pt-8 md:pt-10 mb-6 md:mb-8 flex flex-col items-start md:flex-row md:items-end md:justify-between gap-3">
+        <h2 className="text-[32px] md:text-[44px] leading-[0.95] tracking-[-0.03em] font-bold">More from {doc.conducted_by}</h2>
+        <Link href="/press" className="inline-flex items-center gap-2 py-2 text-[16px] font-medium hover:opacity-70">
+          All press
+          <ArrowRight size={15} />
+        </Link>
+      </div>
+      <ul className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-2 md:gap-y-8">
+        {siblings.map((s) => (
+          <li key={s.id} className="border-t border-ink/15 pt-5 pb-4">
+            <Link href={`/press/${s.id}`} className="group block">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px]">
+                <span className="font-semibold text-ink/80">{pressTypeLabels[s.document_type]}</span>
+                <span className="text-ink/30">/</span>
+                <span className="type-catalogue text-ink/55">{s.id}</span>
+              </p>
+              <h3 className="mt-2 text-[21px] md:text-[23px] leading-[1.15] tracking-[-0.015em] font-semibold italic group-hover:opacity-70 break-words">
+                {s.title}
+              </h3>
+              {s.subtitle ? <p className="mt-2 text-[16px] leading-snug text-ink/70 line-clamp-2">{s.subtitle}</p> : null}
+              <p className="mt-2 text-[15px] text-ink/60">{formatDay(s.publication_date)}</p>
             </Link>
-          ) : (
-            <p className="text-[13px] text-mna-white">{doc.subject}</p>
-          )}
-          {doc.subject_id ? (
-            <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 mt-1 tracking-[0.06em]">
-              {doc.subject_id}
-            </p>
-          ) : (
-            <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 mt-1">
-              External party
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ConductedByPanel({ doc }: { doc: PressDocument }) {
-  return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Conducted By</RailHeader>
-      <div className="flex items-start gap-3">
-        <span className="block w-12 h-12 bg-black border border-mna-white/15 flex items-center justify-center text-mna-white/85 shrink-0">
-          <MNAGlyph
-            family={pickFamily(doc.conducted_by_id)}
-            seed={doc.conducted_by_id}
-            size={40}
-          />
-        </span>
-        <div className="min-w-0">
-          <Link
-            href={`/agent/${doc.conducted_by_id}`}
-            className="block text-[13px] text-mna-white hover:text-mna-white/80"
-          >
-            {doc.conducted_by}
-          </Link>
-          <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 mt-1 tracking-[0.06em]">
-            {doc.conducted_by_id}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CitePanel({ doc }: { doc: PressDocument }) {
-  return (
-    <div className="border border-mna-white/15 p-5">
-      <RailHeader>Cite This Item</RailHeader>
-      <p className="text-[12px] leading-[1.5] text-mna-white/72 mb-4">
-        Use the canonical citation when referencing this item in external
-        work.
-      </p>
-      <CiteButton
-        title={`${doc.id}: ${doc.title}`}
-        documentId={doc.id}
-        version="1.0"
-        year={doc.publication_date.slice(0, 4)}
-        url={`${SITE_ORIGIN}/press/${doc.id}`}
-        documentType={`${pressTypeLabels[doc.document_type]}, ${doc.conducted_by}`}
-        tone="dark"
-      />
-    </div>
-  );
-}
-
-/* ─── Sibling band ──────────────────────────────────────────────────────── */
-
-function SiblingsBand({
-  doc,
-  siblings,
-}: {
-  doc: PressDocument;
-  siblings: PressDocument[];
-}) {
-  return (
-    <section className="px-5 md:px-10 lg:px-16 pt-12 pb-24 border-t border-mna-white/15">
-      <div className="max-w-[1240px] mx-auto">
-        <div className="flex items-center gap-3 mb-8">
-          <h2 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-            More from {doc.conducted_by}
-          </h2>
-          <span aria-hidden className="flex-1 h-px bg-mna-white/15" />
-          <ScratchMark />
-        </div>
-        <ul className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {siblings.map((s) => (
-            <li key={s.id} className="border-t border-mna-white/15 pt-5">
-              <Link href={`/press/${s.id}`} className="block group">
-                <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 mb-2">
-                  {pressTypeLabels[s.document_type]}
-                  <span className="mx-2 text-mna-white/30">·</span>
-                  {s.id}
-                </p>
-                <h3 className="font-serif text-[18px] leading-[1.25] text-mna-white group-hover:text-mna-white/80 mb-2">
-                  {s.title}
-                </h3>
-                {s.subtitle ? (
-                  <p className="font-serif italic text-[12.5px] leading-[1.4] text-mna-white/72 mb-2">
-                    {s.subtitle}
-                  </p>
-                ) : null}
-                <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55">
-                  {formatLong(s.publication_date)}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
