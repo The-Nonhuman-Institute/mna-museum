@@ -71,8 +71,8 @@ export function NetworkView({
   const H = 600;
   const cx = W / 2;
   const cy = H / 2;
-  const R = Math.min(W, H) / 2 - (narrow ? 120 : 90);
-  const labelSize = narrow ? 28 : 15;
+  const R = Math.min(W, H) / 2 - (narrow ? 150 : 90);
+  const labelSize = narrow ? 25 : 15;
   const pos = new Map(
     originators.map((o, i) => {
       const a = (i / Math.max(1, originators.length)) * Math.PI * 2 - Math.PI / 2;

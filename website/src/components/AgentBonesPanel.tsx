@@ -12,6 +12,7 @@
  */
 
 import Link from "@/components/Link";
+import { ArrowRight } from "@/components/ui/Icons";
 import type {
   AgentBoneState,
   BoneState,
@@ -61,15 +62,16 @@ export default function AgentBonesPanel({ state }: { state: AgentBoneState }) {
 
   return (
     <div className="border border-ink/15 px-5 py-5">
-      <div className="flex items-baseline justify-between mb-3">
-        <p className="text-[10.5px] uppercase tracking-[0.26em] text-ink/55">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
+        <p className="type-eyebrow text-ink/55">
           Obligations
         </p>
         <Link
           href="/institution/state"
-          className="text-[10px] uppercase tracking-[0.22em] text-ink/45 hover:text-ink"
+          className="inline-flex items-center gap-1.5 py-1 text-[14px] font-medium text-ink/65 hover:text-ink"
         >
-          State of the Institution →
+          State of the institution
+          <ArrowRight size={13} />
         </Link>
       </div>
       {state.bones.length > 0 ? (

@@ -299,7 +299,7 @@ export default function MemoryPathways({
         </svg>
       </div>
 
-      <div className="flex items-center gap-5 mt-4 text-[10.5px] uppercase tracking-[0.18em] text-ink/55">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[10.5px] uppercase tracking-[0.18em] text-ink/55">
         <span className="inline-flex items-center gap-2">
           <span
             aria-hidden

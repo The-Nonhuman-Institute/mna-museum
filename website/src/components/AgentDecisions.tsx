@@ -14,6 +14,7 @@
  */
 
 import Link from "@/components/Link";
+import { ArrowRight } from "@/components/ui/Icons";
 import { EVENT_TYPE_LABELS, type LogEvent } from "@/lib/log";
 
 interface AgentDecisionsProps {
@@ -55,15 +56,16 @@ export default function AgentDecisions({
 
   return (
     <section className={`mb-14 ${sectionText}`}>
-      <div className={`flex items-baseline justify-between mb-6 border-b ${borderColor} pb-3`}>
-        <p className={`text-[11px] font-sans uppercase tracking-[0.26em] ${eyebrowColor}`}>
-          Recent Decisions
+      <div className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-6 border-b ${borderColor} pb-3`}>
+        <p className={`type-eyebrow ${eyebrowColor}`}>
+          Recent decisions
         </p>
         <Link
           href={`/log?agent=${agentId}`}
-          className={`text-[10px] font-sans uppercase tracking-[0.22em] ${mutedColor} hover:${sectionText} transition-colors`}
+          className={`inline-flex items-center gap-1.5 py-1 text-[14px] font-medium ${mutedColor} hover:opacity-70 transition-opacity`}
         >
-          View Full Record →
+          View the full record
+          <ArrowRight size={13} />
         </Link>
       </div>
 

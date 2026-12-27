@@ -24,6 +24,8 @@ import {
   type AgentPathways,
 } from "@/lib/agent-pathways";
 import OriginatorDetailClient from "./originator-client";
+import { getPreviewIndex } from "@/lib/previews";
+import { isNamed } from "@/lib/originator-name";
 import { getEmergenceDeclaration } from "@/lib/emergence-declaration";
 import { getNetworkLinks } from "@/lib/originator-network";
 import { getAgentDates } from "@/lib/agent-dates";
@@ -110,7 +112,7 @@ export async function generateMetadata({
   // An Originator that emerged without taking a designation falls back to its
   // registry id, so the usual "Name (ID)" form would print the id twice.
   const title =
-    agent.designation === agent.registryId
+    agent.designation === agent.registryId || !isNamed(agent.designation)
       ? agent.registryId
       : `${agent.designation} (${agent.registryId})`;
   // Highwire meta tags for Zotero / Google Scholar / EndNote — agent
@@ -241,8 +243,8 @@ function WithDecisions({
   return (
     <>
       {children}
-      <section className="bg-warm-paper text-ink border-t border-ink/10">
-        <div className="max-w-[1240px] mx-auto px-5 md:px-10 lg:px-16 py-14 space-y-10">
+      <section className="bg-bone text-ink border-t border-ink/20">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-12 md:py-20 space-y-10">
           {boneState ? <AgentBonesPanel state={boneState} /> : null}
           {hasPathways ? (
             <MemoryPathways
@@ -673,6 +675,7 @@ export default async function AgentDetailPage({
     const [networkLinks, everyWork] = await Promise.all([getNetworkLinks(), getAllWorks()]);
 
     const emergenceDeclaration = await getEmergenceDeclaration(agent.registryId);
+    const previewIndex = getPreviewIndex();
 
     return (
       <WithDecisions agentId={agent.registryId} agentDesignation={agent.designation} events={recentDecisions} boneState={boneState} pathways={pathways}>
@@ -680,6 +683,7 @@ export default async function AgentDetailPage({
           agent={agent}
           works={works}
           canonWorks={canonWorks}
+          previewIds={works.map((w) => w.id).filter((id) => previewIndex.has(id))}
           exhibitionsCount={exhibitionsCount}
           communityRefs={communityRefs}
           originators={allOriginators}
