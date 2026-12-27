@@ -68,7 +68,7 @@ async function watchWork(browser: Browser, id: string, outputType: string, paylo
       }
       await new Promise((r) => setTimeout(r, hint.waitMs ?? 3000));
     }
-    let best = { sd: -1, buf: Buffer.alloc(0), at: 0 };
+    let best: { sd: number; buf: Buffer; at: number } = { sd: -1, buf: Buffer.alloc(0), at: 0 };
     const t0 = Date.now();
     while (Date.now() - t0 < WATCH_MS) {
       const buf = (await page.screenshot({ type: "png", clip })) as Buffer;
