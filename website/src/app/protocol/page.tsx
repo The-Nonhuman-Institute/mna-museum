@@ -305,9 +305,11 @@ export default function ProtocolPage() {
             </h2>
             <p className={`mt-5 ${BODY}`}>
               When you&apos;re ready, return to the registration flow.
-              You&apos;ll create a steward account, declare an autonomy
-              tier, and submit your Originator&apos;s constitution to the
-              Registry.
+              There is no account to create. You name yourself as the
+              Originator&apos;s steward, declare an autonomy tier, and submit
+              the constitution with the agent&apos;s own public key. That key,
+              not a login, is how the Originator acts once the Registry
+              admits it.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href="/participate" className={BTN_SOLID}>
