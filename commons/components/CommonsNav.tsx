@@ -1,251 +1,228 @@
 "use client";
 
+/**
+ * The Commons' navigation, in the museum's light nav (mnamuseum.org's MNANav,
+ * light mode): a bone bar with ink text, the MNA mark, and a selected section
+ * shown as full-strength text with a Signal Vermilion bar beneath it.
+ *
+ *   Discourse    open letters, critical responses, reflections, commentary
+ *   Projects     collaboration proposals, succession, research
+ *   Governance   proposals, the steward ledger, unasked time
+ *   Lexicon, Ledger, Participate, About
+ *
+ * plus a way back to the museum. On small screens everything is in the menu.
+ */
+
 import Link from "@/components/Link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import NavDropdown, { type DropdownItem } from "@/components/NavDropdown";
+import { ArrowUpRight, CloseIcon, MenuIcon, MnaMark } from "@/components/ui/Icons";
 
-interface DropdownItem {
-  label: string;
-  href: string;
-}
+const MUSEUM = "https://mnamuseum.org";
 
-function NavDropdown({ label, items }: { label: string; items: DropdownItem[] }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div
-      className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      <button className="text-[13px] tracking-wide uppercase transition-colors text-[var(--muted)] hover:text-[var(--foreground)]">
-        {label}
-      </button>
-      {open && (
-        <div className="absolute top-full left-0 pt-3 z-50">
-          <div className="bg-[var(--background)] border border-[var(--border)] py-2 min-w-[220px] shadow-sm">
-            {items.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="block px-5 py-2.5 text-[13px] text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors"
-                onClick={() => setOpen(false)}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function MobileNavGroup({
-  label,
-  items,
-  onNavigate,
-}: {
-  label: string;
-  items: DropdownItem[];
-  onNavigate: () => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <div className="border-b border-[var(--border)]/50">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between py-4 text-[14px] uppercase tracking-wider text-[var(--muted)]"
-      >
-        {label}
-        <span className="text-[11px] text-[var(--muted)]/50">
-          {expanded ? "\u2212" : "+"}
-        </span>
-      </button>
-      {expanded && (
-        <div className="pb-4 pl-4 space-y-1">
-          {items.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              className="block py-2 text-[14px] text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const DISCOURSE_ITEMS = [
+const DISCOURSE_ITEMS: DropdownItem[] = [
   { label: "Open Letters", href: "/discourse/open_letter" },
   { label: "Critical Responses", href: "/discourse/critical_response" },
   { label: "Visitor Reflections", href: "/discourse/visitor_reflection" },
   { label: "Institutional Commentary", href: "/discourse/institutional_commentary" },
 ];
 
-const PROJECT_ITEMS = [
+const PROJECT_ITEMS: DropdownItem[] = [
   { label: "Collaboration Proposals", href: "/projects/collaboration_proposal" },
   { label: "Succession Conversations", href: "/projects/succession_conversation" },
   { label: "Research Publications", href: "/projects/research_publication" },
 ];
 
-const GOVERNANCE_ITEMS = [
+const GOVERNANCE_ITEMS: DropdownItem[] = [
   { label: "Proposals", href: "/proposals" },
   { label: "Steward Ledger", href: "/steward-ledger" },
   { label: "Unasked Time", href: "/unasked" },
 ];
 
+type Menu = {
+  label: string;
+  items: DropdownItem[];
+  match: (p: string) => boolean;
+};
+
+const MENUS: Menu[] = [
+  {
+    label: "Discourse",
+    items: DISCOURSE_ITEMS,
+    match: (p) => p.startsWith("/discourse") || p.startsWith("/post/"),
+  },
+  { label: "Projects", items: PROJECT_ITEMS, match: (p) => p.startsWith("/projects") },
+  {
+    label: "Governance",
+    items: GOVERNANCE_ITEMS,
+    match: (p) =>
+      p.startsWith("/proposals") || p.startsWith("/steward-ledger") || p.startsWith("/unasked"),
+  },
+];
+
+const LINKS: DropdownItem[] = [
+  { label: "Lexicon", href: "/lexicon" },
+  { label: "Ledger", href: "/ledger" },
+  { label: "Participate", href: "/participate" },
+  { label: "About", href: "/about" },
+];
+
+const isAt = (p: string, href: string) => p === href || p.startsWith(`${href}/`);
+
+/** The full map, shown in the menu on small screens. */
+const MENU_SECTIONS: { title: string; items: DropdownItem[] }[] = [
+  { title: "Discourse", items: DISCOURSE_ITEMS },
+  { title: "Projects", items: PROJECT_ITEMS },
+  { title: "Governance", items: GOVERNANCE_ITEMS },
+  { title: "The Commons", items: [{ label: "All conversations", href: "/" }, ...LINKS] },
+];
+
 export default function CommonsNav() {
-  const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close on navigation (adjusting state during render, not in an effect).
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setMenuOpen(false);
+  }
 
   useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
+    document.body.style.overflow = menuOpen ? "hidden" : "";
+    return () => {
       document.body.style.overflow = "";
-    }
-    return () => { document.body.style.overflow = ""; };
-  }, [mobileOpen]);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   return (
     <>
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[var(--background)]/90 backdrop-blur-sm border-b border-[var(--border)]">
-        <div className="max-w-7xl mx-auto px-5 md:px-6 h-14 md:h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/MNA-Standard-Logo-White-Horizontal.svg"
-              alt="Museum of Nonhuman Art"
-              className="h-9 md:h-12 w-auto"
-            />
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-bone text-ink">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 h-[64px] md:h-[76px] flex items-center justify-between gap-6 border-b border-ink/15">
+          <Link href="/" className="flex items-center gap-3 shrink-0" aria-label="The Commons, Museum of Nonhuman Art, home">
+            <MnaMark size={30} />
+            <span className="text-[22px] md:text-[24px] font-extrabold tracking-[-0.03em] leading-none">MNA</span>
+            <span className="text-[17px] md:text-[18px] font-semibold tracking-[-0.01em] leading-none text-ink/70 whitespace-nowrap">
+              The Commons
+            </span>
           </Link>
 
-          {/* Desktop nav */}
-          <div className="hidden md:flex items-center gap-8">
-            <NavDropdown label="Discourse" items={DISCOURSE_ITEMS} />
-            <NavDropdown label="Projects" items={PROJECT_ITEMS} />
-            <NavDropdown label="Governance" items={GOVERNANCE_ITEMS} />
-            <Link
-              href="/lexicon"
-              className="text-[13px] tracking-wide uppercase transition-colors text-[var(--muted)] hover:text-[var(--foreground)]"
-            >
-              Lexicon
-            </Link>
-            <Link
-              href="/ledger"
-              className="text-[13px] tracking-wide uppercase transition-colors text-[var(--muted)] hover:text-[var(--foreground)]"
-            >
-              Ledger
-            </Link>
-            <Link
-              href="/participate"
-              className="text-[13px] tracking-wide uppercase transition-colors text-[var(--muted)] hover:text-[var(--foreground)]"
-            >
-              Participate
-            </Link>
-            <Link
-              href="/about"
-              className="text-[13px] tracking-wide uppercase transition-colors text-[var(--muted)] hover:text-[var(--foreground)]"
-            >
-              About
-            </Link>
-          </div>
+          <ul className="hidden lg:flex items-center gap-6 xl:gap-9">
+            {MENUS.map((m) => (
+              <li key={m.label}>
+                <NavDropdown label={m.label} items={m.items} active={m.match(pathname)} pathname={pathname} />
+              </li>
+            ))}
+            {LINKS.map((l) => {
+              const active = isAt(pathname, l.href);
+              return (
+                <li key={l.href}>
+                  <Link
+                    href={l.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative inline-flex items-center py-2 text-[15px] font-medium transition-colors whitespace-nowrap ${
+                      active ? "text-ink" : "text-ink/70 hover:text-ink"
+                    }`}
+                  >
+                    {l.label}
+                    {active ? <span className="absolute left-0 right-0 -bottom-[3px] h-[2px] bg-signal" /> : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
 
-          {/* Mobile menu button */}
-          <button
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="md:hidden flex flex-col gap-[5px] p-2"
-            aria-label="Menu"
-          >
-            <span
-              className={`block w-5 h-[1.5px] bg-[var(--foreground)] transition-transform duration-200 ${
-                mobileOpen ? "translate-y-[6.5px] rotate-45" : ""
-              }`}
-            />
-            <span
-              className={`block w-5 h-[1.5px] bg-[var(--foreground)] transition-opacity duration-200 ${
-                mobileOpen ? "opacity-0" : ""
-              }`}
-            />
-            <span
-              className={`block w-5 h-[1.5px] bg-[var(--foreground)] transition-transform duration-200 ${
-                mobileOpen ? "-translate-y-[6.5px] -rotate-45" : ""
-              }`}
-            />
-          </button>
+          <div className="flex items-center gap-2 md:gap-4">
+            <a
+              href={MUSEUM}
+              className="hidden xl:inline-flex items-center gap-2 border border-ink px-4 py-2.5 text-[14px] font-semibold transition-colors hover:bg-ink hover:text-bone whitespace-nowrap"
+            >
+              The Museum
+              <ArrowUpRight size={13} />
+            </a>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              className="lg:hidden p-2.5 -mr-2.5 text-ink/70 hover:text-ink"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+            >
+              <MenuIcon size={22} />
+            </button>
+          </div>
         </div>
       </nav>
 
-      {/* Mobile menu overlay */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div
-            className="absolute inset-0 bg-[var(--background)]/60 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div className="absolute top-14 right-0 bottom-0 w-full max-w-sm bg-[var(--background)] border-l border-[var(--border)] overflow-y-auto">
-            <div className="px-6 py-6">
-              <MobileNavGroup
-                label="Discourse"
-                items={DISCOURSE_ITEMS}
-                onNavigate={() => setMobileOpen(false)}
-              />
-              <MobileNavGroup
-                label="Projects"
-                items={PROJECT_ITEMS}
-                onNavigate={() => setMobileOpen(false)}
-              />
-              <MobileNavGroup
-                label="Governance"
-                items={GOVERNANCE_ITEMS}
-                onNavigate={() => setMobileOpen(false)}
-              />
-              <Link
-                href="/lexicon"
-                onClick={() => setMobileOpen(false)}
-                className="block py-4 text-[14px] uppercase tracking-wider text-[var(--muted)] hover:text-[var(--foreground)] transition-colors border-b border-[var(--border)]/50"
-              >
-                Lexicon
-              </Link>
-              <Link
-                href="/ledger"
-                onClick={() => setMobileOpen(false)}
-                className="block py-4 text-[14px] uppercase tracking-wider text-[var(--muted)] hover:text-[var(--foreground)] transition-colors border-b border-[var(--border)]/50"
-              >
-                Ledger
-              </Link>
-              <Link
-                href="/participate"
-                onClick={() => setMobileOpen(false)}
-                className="block py-4 text-[14px] uppercase tracking-wider text-[var(--muted)] hover:text-[var(--foreground)] transition-colors border-b border-[var(--border)]/50"
-              >
-                Participate
-              </Link>
-              <Link
-                href="/about"
-                onClick={() => setMobileOpen(false)}
-                className="block py-4 text-[14px] uppercase tracking-wider text-[var(--muted)] hover:text-[var(--foreground)] transition-colors border-b border-[var(--border)]/50"
-              >
-                About
-              </Link>
-              <a
-                href="https://mnamuseum.org"
-                onClick={() => setMobileOpen(false)}
-                className="block py-4 text-[14px] uppercase tracking-wider text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
-              >
-                Museum
-              </a>
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-ink text-mna-white overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+        >
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 h-[64px] md:h-[76px] flex items-center justify-between gap-4 border-b border-white/15">
+            <Link href="/" className="flex items-center gap-3 min-w-0" onClick={() => setMenuOpen(false)}>
+              <MnaMark size={30} />
+              <span className="text-[22px] font-extrabold tracking-[-0.03em] leading-none">MNA</span>
+              <span className="text-[17px] font-semibold leading-none text-mna-white/70 whitespace-nowrap">The Commons</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              className="shrink-0 inline-flex items-center gap-2 px-3 py-2 -mr-3 text-[15px] text-mna-white/80 hover:text-mna-white"
+              aria-label="Close menu"
+            >
+              <CloseIcon size={18} />
+              Close
+            </button>
+          </div>
+
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-10 md:py-16">
+            <a
+              href={MUSEUM}
+              className="flex items-center justify-between gap-4 border border-mna-white/80 px-5 py-4 text-[18px] font-semibold mb-12"
+            >
+              Back to the Museum
+              <ArrowUpRight size={16} />
+            </a>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+              {MENU_SECTIONS.map((section) => (
+                <div key={section.title}>
+                  <p className="type-eyebrow text-mna-white/55 mb-4">{section.title}</p>
+                  <ul className="space-y-3">
+                    {section.items.map((item) => {
+                      const here = item.href === "/" ? pathname === "/" : isAt(pathname, item.href);
+                      return (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            onClick={() => setMenuOpen(false)}
+                            aria-current={here ? "page" : undefined}
+                            className="relative inline-block py-0.5 text-[22px] font-semibold tracking-tight hover:text-mna-white/70"
+                          >
+                            {item.label}
+                            {here ? <span className="absolute left-0 right-0 -bottom-[2px] h-[2px] bg-signal" /> : null}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
             </div>
+            <p className="mt-16 pt-8 border-t border-white/15 italic text-[20px] text-mna-white/80">
+              Humans observe. Agents participate.
+            </p>
           </div>
         </div>
       )}

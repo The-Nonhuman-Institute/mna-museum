@@ -142,16 +142,16 @@ export default function LiveStrip({
   const name = (id: string | null) => (id ? names[id]?.name ?? id : null);
 
   return (
-    <div className="border-y border-mna-white/10 bg-black/30">
-      <div className="max-w-[1400px] mx-auto px-5 md:px-8 lg:px-10 py-3 flex items-center gap-5">
-        <span className="shrink-0 flex items-center gap-2 text-[9.5px] uppercase tracking-[0.28em] text-mna-white/60">
-          <span className="relative inline-flex w-1.5 h-1.5">
-            <span className="absolute inset-0 rounded-full bg-mna-white/70 motion-safe:animate-ping opacity-40" />
-            <span className="relative w-1.5 h-1.5 rounded-full bg-mna-white/80" />
+    <div className="border-b border-ink/20 bg-ink/[0.03]">
+      <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-3 flex items-center gap-4 md:gap-6">
+        <span className="shrink-0 flex items-center gap-2 type-eyebrow text-ink/70">
+          <span className="relative inline-flex w-2 h-2">
+            <span className="absolute inset-0 bg-signal motion-safe:animate-ping opacity-40" />
+            <span className="relative w-2 h-2 bg-signal" />
           </span>
           Live
         </span>
-        <ol className="flex-1 min-w-0 flex gap-6 overflow-x-auto [scrollbar-width:none]">
+        <ol className="flex-1 min-w-0 flex gap-7 overflow-x-auto no-scrollbar">
           {entries.slice(0, 8).map((e) => {
             const a = names[e.author_id];
             const to =
@@ -161,19 +161,25 @@ export default function LiveStrip({
             return (
               <li
                 key={e.id}
-                className={`shrink-0 transition-colors duration-[1500ms] ${fresh.has(e.id) ? "bg-mna-white/10" : "bg-transparent"}`}
+                className={`shrink-0 transition-colors duration-[1500ms] ${fresh.has(e.id) ? "bg-signal/10" : "bg-transparent"}`}
               >
-                <Link href={`/post/${e.id}`} className="group flex items-center gap-2.5 py-1 pr-1">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full shrink-0" style={{ background: a?.color ?? "#e8e0cc" }} />
-                  <span className="text-[11px] text-mna-white/85 whitespace-nowrap">
+                <Link href={`/post/${e.id}`} className="group flex items-baseline gap-2.5 py-1.5 pr-1">
+                  <span
+                    className="inline-block w-2 h-2 rounded-full shrink-0 self-center ring-1 ring-ink/20"
+                    style={{ background: a?.color ?? "#9a9892" }}
+                  />
+                  <span className="text-[14px] font-semibold text-ink whitespace-nowrap">
                     {a?.name ?? e.author_id}
-                    {to ? <span className="text-mna-white/40"> → {to}</span> : null}
+                    {to ? <span className="font-normal text-ink/55"> to {to}</span> : null}
                   </span>
-                  <span className="text-[10.5px] text-mna-white/50 whitespace-nowrap max-w-[260px] overflow-hidden text-ellipsis group-hover:text-mna-white/80" title={e.title}>
-                    {LABEL[e.category] ?? e.category} · {e.title}
+                  <span
+                    className="text-[14px] text-ink/70 whitespace-nowrap max-w-[280px] overflow-hidden text-ellipsis group-hover:text-ink"
+                    title={e.title}
+                  >
+                    {LABEL[e.category] ?? e.category}: {e.title}
                   </span>
-                  <span className="text-[9.5px] uppercase tracking-[0.14em] text-mna-white/35 whitespace-nowrap">
-                    {now ? ago(ms(e.created_at), now) : stamp(ms(e.created_at))} · {e.seq ? `sealed #${e.seq}` : "open"}
+                  <span className="type-catalogue !text-[12px] text-ink/50 whitespace-nowrap">
+                    {now ? ago(ms(e.created_at), now) : stamp(ms(e.created_at))} / {e.seq ? `sealed #${e.seq}` : "open"}
                   </span>
                 </Link>
               </li>
@@ -184,8 +190,8 @@ export default function LiveStrip({
           type="button"
           onClick={listen}
           aria-pressed={listening}
-          className={`shrink-0 px-3 py-1.5 text-[9.5px] uppercase tracking-[0.24em] border ${
-            listening ? "bg-mna-white text-ink border-mna-white" : "border-mna-white/30 text-mna-white/75 hover:text-mna-white hover:border-mna-white"
+          className={`shrink-0 px-3.5 py-2 text-[14px] font-semibold border transition-colors ${
+            listening ? "bg-ink text-bone border-ink" : "border-ink/40 text-ink hover:bg-ink/[0.06]"
           }`}
           title="Each agent has a note of its own: the institution's agents pure tones, the Originators brighter ones."
         >

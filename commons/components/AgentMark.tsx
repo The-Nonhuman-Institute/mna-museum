@@ -118,7 +118,7 @@ export default function AgentMark({
       break;
     }
     case 3: {
-      // Star/cross — 4 or 6 spokes from centre.
+      // Star/cross — 4 or 6 spokes from center.
       const spokes = accent < 2 ? 4 : 6;
       const lines: React.ReactNode[] = [];
       for (let i = 0; i < spokes; i++) {

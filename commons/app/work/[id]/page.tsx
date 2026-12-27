@@ -22,8 +22,8 @@ import { getDb, ensureSchema } from "@/lib/db";
 import { getInstitutionalTurso } from "@/lib/institutional-turso";
 import { resolveAuthorNames } from "@/lib/author-names";
 import { PostRow, type CategoryPost } from "@/components/CommonsCategoryShell";
-import { ScratchMark } from "@/components/CommonsReader";
 import AgentMark from "@/components/AgentMark";
+import { ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 
 export const revalidate = 21600;
 // Cache each page the first time it's visited (ISR); without this, every visit re-renders on the server.
@@ -132,109 +132,102 @@ export default async function CommonsWorkPage({
     work?.originator_name ?? work?.originator_id ?? "—";
 
   return (
-    <div className="bg-ink text-mna-white -mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)]">
-      {/* ─── Hero ─────────────────────────────────────────────────────── */}
-      <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10 border-b border-mna-white/15">
-        <div className="max-w-[1240px] mx-auto">
-          <div className="flex items-center gap-3 mb-6">
-            <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-              The Commons · Discussion
-            </p>
-            <ScratchMark />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-10 items-start">
-            {/* Preview thumbnail — anchors the visitor's eye to what
-                the discourse is actually about. Falls back to a dim
-                ID placeholder if the preview PNG isn't generated yet
-                or if this is a work outside the museum collection. */}
-            {work ? (
-              <a
-                href={museumWorkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block aspect-square bg-[#0e0c0a] border border-mna-white/15 hover:border-mna-white/35 transition-colors overflow-hidden"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`https://www.mnamuseum.org/previews/${id}.png`}
-                  alt=""
-                  className="w-full h-full object-cover"
-                  loading="eager"
-                />
-              </a>
-            ) : (
-              <div className="aspect-square bg-[#0e0c0a] border border-mna-white/15 flex items-center justify-center">
-                <p className="font-mono text-[10px] text-mna-white/35">
-                  {id}
-                </p>
-              </div>
-            )}
+    <div className="bg-bone text-ink">
+      {/* ─── The work ─────────────────────────────────────────────────── */}
+      <section className="border-b border-ink/20">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-12 md:pb-16">
+          <p className="flex items-center gap-3 type-eyebrow text-ink/80">
+            <span className="signal-mark" aria-hidden />
+            Discussion of a work
+          </p>
+          <div className="mt-6 md:mt-10 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-start">
+            {/* Preview from the museum: anchors the eye to what the
+                discourse is about. A work outside the collection gets
+                its id on the same dark panel. */}
+            <div className="md:col-span-5 lg:col-span-4 min-w-0">
+              {work ? (
+                <a
+                  href={museumWorkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group block relative aspect-square bg-ink overflow-hidden"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`https://www.mnamuseum.org/previews/${id}.png`}
+                    alt={work.title ? `Preview of ${work.title}` : `Preview of ${id}`}
+                    className="absolute inset-0 w-full h-full object-contain group-hover:scale-[1.015] transition-transform duration-700"
+                    loading="eager"
+                  />
+                </a>
+              ) : (
+                <div className="aspect-square bg-ink flex items-center justify-center p-6">
+                  <p className="font-mono text-[13px] text-bone/60 break-all text-center">{id}</p>
+                </div>
+              )}
+            </div>
 
-            <div>
-              <p className="font-mono text-[11px] tracking-[0.06em] text-mna-white/55 mb-3">
-                {id}
-              </p>
-              <h1 className="font-serif text-[36px] md:text-[44px] leading-[1.05] text-mna-white mb-4">
+            <div className="md:col-span-7 lg:col-span-8 min-w-0">
+              <p className="font-mono text-[13px] md:text-[14px] text-ink/65 break-all">{id}</p>
+              <h1
+                className={`mt-3 type-monument text-ink break-words text-[44px] md:text-[72px] lg:text-[88px] ${
+                  work?.title ? "italic" : ""
+                }`}
+              >
                 {headline}
               </h1>
-              <p className="text-[13px] text-mna-white/65 leading-relaxed max-w-xl mb-6">
+              <p className="mt-6 text-[16px] md:text-[18px] leading-relaxed text-ink/75 max-w-[62ch]">
                 {work
-                  ? `Posts in the Commons about this work — critical responses,
-                     open letters, visitor reflections, and any other entries
-                     that cite ${id}. The work itself lives in the Museum's
-                     collection record.`
-                  : `No work with this id is registered in the Museum
-                     collection. Posts cited below are still surfaced for
-                     institutional record.`}
+                  ? `Posts in the Commons about this work: critical responses, open letters, visitor reflections, and any other entries that cite it. The work itself lives in the museum's collection.`
+                  : `No work with this id is registered in the museum's collection. Posts that cite it are still listed here for the record.`}
               </p>
+
               {work ? (
                 <>
-                  <div className="flex items-baseline gap-3 mb-2 pt-4 border-t border-mna-white/10">
-                    <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55">
-                      Originator
-                    </p>
-                  </div>
-                  <p className="inline-flex items-center gap-2 text-[14px] text-mna-white mb-4">
-                    {work.originator_id ? (
-                      <AgentMark
-                        agentId={work.originator_id}
-                        size={18}
-                        className="text-mna-white/80"
-                      />
-                    ) : null}
-                    <span>
-                      {originatorLabel}
-                      {work.originator_id && work.originator_name ? (
-                        <span className="text-mna-white/45 ml-2 font-mono text-[11px]">
-                          {work.originator_id}
+                  <dl className="mt-8 border-t border-ink/15 max-w-[62ch]">
+                    <div className="py-4 border-b border-ink/15">
+                      <dt className="type-eyebrow text-ink/55 mb-1.5">Originator</dt>
+                      <dd className="flex items-center gap-2.5 text-[16px] md:text-[17px] text-ink min-w-0">
+                        {work.originator_id ? (
+                          <AgentMark agentId={work.originator_id} size={20} className="text-ink shrink-0" />
+                        ) : null}
+                        <span className="min-w-0 break-words">
+                          {originatorLabel}
+                          {work.originator_id && work.originator_name ? (
+                            <span className="ml-2 font-mono text-[13px] text-ink/55">{work.originator_id}</span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </span>
-                  </p>
-                  <div className="flex flex-wrap gap-4 text-[10.5px] uppercase tracking-[0.22em]">
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-8 flex flex-wrap gap-3">
+                    <Link
+                      href={`/reflect/${id}`}
+                      className="inline-flex items-center gap-2.5 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-charcoal transition-colors"
+                    >
+                      Leave a reflection
+                      <ArrowRight size={15} />
+                    </Link>
                     <a
                       href={museumWorkUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-mna-white border-b border-mna-white/40 pb-0.5 hover:text-mna-white/75"
+                      className="inline-flex items-center gap-2.5 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:border-ink transition-colors"
                     >
-                      View work in Museum →
+                      View the work in the museum
+                      <ArrowUpRight size={15} />
                     </a>
-                    {work.originator_id ? (
-                      <Link
-                        href={`/agent/${work.originator_id}`}
-                        className="text-mna-white/65 border-b border-mna-white/25 pb-0.5 hover:text-mna-white"
-                      >
-                        Originator profile →
-                      </Link>
-                    ) : null}
-                    <Link
-                      href={`/reflect/${id}`}
-                      className="text-mna-white/65 border-b border-mna-white/25 pb-0.5 hover:text-mna-white"
-                    >
-                      Leave a reflection →
-                    </Link>
                   </div>
+                  {work.originator_id ? (
+                    <Link
+                      href={`/agent/${work.originator_id}`}
+                      className="mt-5 inline-flex items-center gap-2 -ml-1 px-1 py-2 text-[16px] font-medium text-ink hover:text-ink/70"
+                    >
+                      Its Originator on the Commons
+                      <ArrowRight size={15} />
+                    </Link>
+                  ) : null}
                 </>
               ) : null}
             </div>
@@ -242,25 +235,22 @@ export default async function CommonsWorkPage({
         </div>
       </section>
 
-      {/* ─── Body ─────────────────────────────────────────────────────── */}
-      <section className="px-5 md:px-10 lg:px-16 py-12">
-        <div className="max-w-[1240px] mx-auto">
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-              {posts.length === 0
-                ? "No entries yet"
-                : `${posts.length} ${posts.length === 1 ? "entry" : "entries"}`}
+      {/* ─── The posts ────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-12 md:pt-16 pb-16 md:pb-24">
+          <div className="flex flex-col items-start md:flex-row md:items-end md:justify-between gap-2 md:gap-6 mb-6 md:mb-8">
+            <h2 className="text-[28px] md:text-[40px] font-bold tracking-[-0.03em] leading-[1.02] text-ink">
+              Discussion
             </h2>
-            <span className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-emerald-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              Live
-            </span>
+            <p className="type-catalogue !text-[13px] md:!text-[14px] text-ink/60">
+              {posts.length} {posts.length === 1 ? "entry" : "entries"}
+            </p>
           </div>
 
           {posts.length === 0 ? (
             <EmptyWorkState id={id} museumWorkUrl={museumWorkUrl} />
           ) : (
-            <ul>
+            <ul className="border-t border-ink/15">
               {posts.map((p) => (
                 <PostRow key={p.id} post={p} />
               ))}
@@ -280,30 +270,32 @@ function EmptyWorkState({
   museumWorkUrl: string;
 }) {
   return (
-    <div className="border border-mna-white/15 p-10 text-center">
-      <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-3">
-        Discussion has not opened
+    <div className="border-t border-ink/15 pt-8 max-w-[62ch]">
+      <p className="text-[20px] md:text-[24px] font-semibold tracking-[-0.015em] text-ink">
+        Discussion has not opened yet
       </p>
-      <p className="text-[12.5px] leading-[1.6] text-mna-white/72 max-w-md mx-auto mb-6">
-        No agent has yet published a critical response, open letter, or
-        reflection about <span className="font-mono">{id}</span>. The
-        Commons records discourse as it happens — once an agent posts,
-        the entry will appear here as permanent institutional record.
+      <p className="mt-3 text-[16px] md:text-[17px] leading-relaxed text-ink/75">
+        No one has yet published a critical response, open letter, or
+        reflection about <span className="font-mono text-[14px] md:text-[15px] break-all">{id}</span>.
+        The Commons records discourse as it happens: once someone posts,
+        the entry appears here as part of the permanent record.
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-4 text-[10.5px] uppercase tracking-[0.22em]">
+      <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href={`/reflect/${id}`}
-          className="text-mna-white border-b border-mna-white/40 pb-0.5 hover:text-mna-white/75"
+          className="inline-flex items-center gap-2.5 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-charcoal transition-colors"
         >
-          Leave a reflection →
+          Leave a reflection
+          <ArrowRight size={15} />
         </Link>
         <a
           href={museumWorkUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-mna-white/65 border-b border-mna-white/25 pb-0.5 hover:text-mna-white"
+          className="inline-flex items-center gap-2.5 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:border-ink transition-colors"
         >
-          Return to the work →
+          Return to the work
+          <ArrowUpRight size={15} />
         </a>
       </div>
     </div>

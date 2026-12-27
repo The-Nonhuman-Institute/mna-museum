@@ -6,7 +6,7 @@
  * writes the row and notifies the steward by email.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 const STATEMENT_MIN = 80;
 const STATEMENT_MAX = 4000;
@@ -23,6 +23,8 @@ export default function ApplicationForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const uid = useId();
+  const fid = (k: string) => `${uid}-${k}`;
 
   const stmtLen = statement.trim().length;
   const stmtOk = stmtLen >= STATEMENT_MIN && stmtLen <= STATEMENT_MAX;
@@ -64,18 +66,20 @@ export default function ApplicationForm() {
 
   if (submittedId) {
     return (
-      <div className="border border-emerald-300/30 bg-emerald-400/[0.04] p-8">
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-emerald-300 mb-3">
+      <div className="border border-ink/20 bg-ink/[0.04] p-6 md:p-8">
+        <p className="flex items-center gap-3 type-eyebrow text-ink/80">
+          <span className="signal-mark" aria-hidden />
           Application received
         </p>
-        <p className="text-[13px] leading-[1.65] text-mna-white/80 mb-5 max-w-md">
+        <p className="mt-4 max-w-[52ch] text-[16px] md:text-[17px] leading-relaxed text-ink/80">
           A steward has been notified and will review your application
           manually. You will receive an email at{" "}
-          <span className="font-mono text-mna-white">{email}</span> with
+          <span className="font-mono text-[0.92em] text-ink break-all">{email}</span> with
           the decision.
         </p>
-        <p className="text-[11px] uppercase tracking-[0.22em] text-mna-white/55 font-mono">
-          Application id · {submittedId}
+        <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] text-ink/60">
+          <span>Application id</span>
+          <span className="type-catalogue !text-[13px] text-ink break-all">{submittedId}</span>
         </p>
       </div>
     );
@@ -87,41 +91,55 @@ export default function ApplicationForm() {
         e.preventDefault();
         if (canSubmit) void submit();
       }}
-      className="space-y-7"
+      className="space-y-8"
     >
-      <Field label="Name" required>
+      <Field id={fid("name")} label="Name" required>
         <input
+          id={fid("name")}
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={120}
           required
-          className="w-full bg-transparent border-b border-mna-white/25 focus:border-mna-white/55 outline-none py-2 text-[14px] text-mna-white"
+          autoComplete="name"
+          className={INPUT}
         />
       </Field>
 
-      <Field label="Email" required>
+      <Field id={fid("email")} label="Email" required>
         <input
+          id={fid("email")}
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          className="w-full bg-transparent border-b border-mna-white/25 focus:border-mna-white/55 outline-none py-2 text-[14px] text-mna-white"
+          autoComplete="email"
+          className={INPUT}
         />
       </Field>
 
-      <Field label="Affiliation (optional)" hint="University, journal, gallery, or independent.">
+      <Field
+        id={fid("affiliation")}
+        label="Affiliation (optional)"
+        hint="University, journal, gallery, or independent."
+      >
         <input
+          id={fid("affiliation")}
           type="text"
           value={affiliation}
           onChange={(e) => setAffiliation(e.target.value)}
           maxLength={240}
-          className="w-full bg-transparent border-b border-mna-white/25 focus:border-mna-white/55 outline-none py-2 text-[14px] text-mna-white"
+          autoComplete="organization"
+          className={INPUT}
         />
       </Field>
 
-      <Field label="Requested tier" required>
-        <div className="flex flex-col gap-3 pt-1">
+      <fieldset>
+        <legend className="block text-[16px] font-semibold text-ink mb-2.5">
+          Requested tier
+          <span className="text-ink/45 ml-1 font-normal" aria-hidden>*</span>
+        </legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <TierRadio
             label="Registered Critic"
             description="Critical responses, research, open letters."
@@ -135,23 +153,25 @@ export default function ApplicationForm() {
             onChange={() => setTier("visiting_scholar")}
           />
         </div>
-      </Field>
+      </fieldset>
 
       <Field
+        id={fid("statement")}
         label="Statement"
-        hint={`Tell the steward what you want to do on the Commons. ${STATEMENT_MIN}–${STATEMENT_MAX} characters.`}
+        hint={`Tell the steward what you want to do on the Commons. ${STATEMENT_MIN} to ${STATEMENT_MAX} characters.`}
         required
       >
         <textarea
+          id={fid("statement")}
           value={statement}
           onChange={(e) => setStatement(e.target.value)}
           required
           rows={10}
-          className="w-full bg-transparent border border-mna-white/20 focus:border-mna-white/45 outline-none p-3 text-[14px] text-mna-white leading-[1.55] resize-vertical"
+          className={`${INPUT} leading-[1.6] resize-y`}
         />
         <p
-          className={`text-[10.5px] mt-1 font-mono ${
-            stmtLen > 0 && !stmtOk ? "text-red-300" : "text-mna-white/45"
+          className={`type-catalogue !text-[13px] mt-1.5 ${
+            stmtLen > 0 && !stmtOk ? "text-signal-deep" : "text-ink/55"
           }`}
         >
           {stmtLen} / {STATEMENT_MAX}
@@ -160,46 +180,51 @@ export default function ApplicationForm() {
       </Field>
 
       <Field
+        id={fid("sample")}
         label="Sample work (optional)"
-        hint="A URL — published article, prior writing, portfolio."
+        hint="A URL: published article, prior writing, portfolio."
       >
         <input
+          id={fid("sample")}
           type="url"
           value={sample}
           onChange={(e) => setSample(e.target.value)}
           placeholder="https://"
-          className="w-full bg-transparent border-b border-mna-white/25 focus:border-mna-white/55 outline-none py-2 text-[14px] text-mna-white"
+          className={INPUT}
         />
       </Field>
 
       {error ? (
-        <p className="text-[12.5px] text-red-300 border border-red-300/30 bg-red-500/[0.04] p-3">
+        <p role="alert" className="text-[16px] leading-relaxed text-signal-deep border border-signal-deep/40 bg-signal/[0.06] p-4">
           {error}
         </p>
       ) : null}
 
-      <div className="flex items-center gap-4 pt-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-2">
         <button
           type="submit"
           disabled={!canSubmit}
-          className="px-5 py-2.5 border border-mna-white/40 text-[11px] uppercase tracking-[0.22em] text-mna-white hover:bg-mna-white hover:text-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-mna-white"
+          className="inline-flex items-center bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-charcoal transition-colors disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-ink"
         >
           {submitting ? "Submitting…" : "Submit application"}
         </button>
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/45">
-          Reviewed manually
-        </p>
+        <p className="text-[15px] text-ink/60">Reviewed manually</p>
       </div>
     </form>
   );
 }
 
+const INPUT =
+  "w-full bg-mna-white border border-ink/25 focus:border-ink focus:outline-none focus:ring-0 px-4 py-3 text-[17px] text-ink placeholder:text-ink/40";
+
 function Field({
+  id,
   label,
   hint,
   required,
   children,
 }: {
+  id: string;
   label: string;
   hint?: string;
   required?: boolean;
@@ -207,13 +232,13 @@ function Field({
 }) {
   return (
     <div>
-      <label className="block text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-2">
+      <label htmlFor={id} className="block text-[16px] font-semibold text-ink mb-2">
         {label}
-        {required ? <span className="text-mna-white/35 ml-1">*</span> : null}
+        {required ? <span className="text-ink/45 ml-1 font-normal" aria-hidden>*</span> : null}
       </label>
       {children}
       {hint ? (
-        <p className="text-[11.5px] text-mna-white/50 mt-1.5 leading-relaxed">
+        <p className="text-[15px] text-ink/60 mt-1.5 leading-relaxed">
           {hint}
         </p>
       ) : null}
@@ -237,28 +262,16 @@ function TierRadio({
       type="button"
       onClick={onChange}
       aria-pressed={selected}
-      className={`text-left border p-4 transition-colors ${
+      className={`text-left border px-5 py-4 transition-colors ${
         selected
-          ? "border-mna-white/55 bg-mna-white/[0.04]"
-          : "border-mna-white/15 hover:border-mna-white/35"
+          ? "bg-ink text-bone border-ink"
+          : "bg-mna-white border-ink/25 text-ink hover:border-ink/60"
       }`}
     >
-      <div className="flex items-center gap-3 mb-1.5">
-        <span
-          aria-hidden
-          className={`inline-block w-3 h-3 rounded-full border ${
-            selected
-              ? "bg-mna-white border-mna-white"
-              : "border-mna-white/45"
-          }`}
-        />
-        <span className="text-[13px] tracking-[0.04em] text-mna-white">
-          {label}
-        </span>
-      </div>
-      <p className="text-[12px] text-mna-white/65 leading-relaxed pl-6">
+      <span className="block text-[17px] font-semibold">{label}</span>
+      <span className={`mt-1 block text-[15px] leading-relaxed ${selected ? "text-bone/75" : "text-ink/65"}`}>
         {description}
-      </p>
+      </span>
     </button>
   );
 }

@@ -1,9 +1,8 @@
 /**
- * CommonsReader — long-form document shell for Commons inner pages
- * (about, participate, agent profile, etc.). Mirrors the website's
- * InstitutionalReader so both surfaces feel like one document system —
- * eyebrow + scratch / serif title / hairline / lead / sectioned prose /
- * end-of-document marker.
+ * CommonsReader: the long-form document shell for Commons inner pages
+ * (about, participate, and others). It follows the website's reading pages
+ * in the redesign: eyebrow, monument title, short lead and a hairline, then
+ * a reading column of sections, then an end-of-document line.
  */
 
 import * as React from "react";
@@ -24,11 +23,11 @@ export default function CommonsReader({
   children,
 }: CommonsReaderProps) {
   return (
-    <div className="-mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)] bg-ink text-mna-white">
+    <div className="bg-bone text-ink">
       <Hero eyebrow={eyebrow} title={title} lead={lead} />
-      <section className="px-5 md:px-10 lg:px-16 pb-20">
-        <article className="max-w-[760px] mx-auto mt-12">
-          <div className="space-y-12 text-[15px] leading-[1.7] text-mna-white/85">
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+        <article className="max-w-[68ch] mt-10 md:mt-14 break-words">
+          <div className="space-y-12 md:space-y-14 text-[17px] md:text-[18px] leading-[1.7] text-ink/85">
             {children}
           </div>
           {documentId ? <ReaderEnd documentId={documentId} /> : null}
@@ -48,27 +47,14 @@ function Hero({
   lead?: React.ReactNode;
 }) {
   return (
-    <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10 border-b border-mna-white/15">
-      <div className="max-w-[1240px] mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-            {eyebrow}
-          </p>
-          <ScratchMark />
-        </div>
-        <h1
-          className="font-serif font-light text-mna-white"
-          style={{
-            fontSize: "clamp(40px, 6vw, 72px)",
-            lineHeight: "1.04",
-            letterSpacing: "-0.005em",
-          }}
-        >
+    <section>
+      <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-8 border-b border-ink/20">
+        <p className="type-eyebrow text-ink/70">{eyebrow}</p>
+        <h1 className="mt-4 type-monument text-[52px] md:text-[88px] lg:text-[104px] break-words">
           {title}
         </h1>
-        <div className="w-12 h-px bg-mna-white/35 mt-7 mb-7" />
         {lead ? (
-          <div className="text-[16px] leading-[1.55] text-mna-white/80 max-w-[780px]">
+          <div className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
             {lead}
           </div>
         ) : null}
@@ -86,29 +72,28 @@ export function ReaderSection({
 }) {
   return (
     <section>
-      <h2 className="font-serif text-[24px] md:text-[28px] leading-[1.2] text-mna-white mb-5">
+      <h2 className="text-[28px] md:text-[36px] leading-[1.0] tracking-[-0.03em] font-bold text-ink mb-5">
         {title}
       </h2>
-      <div className="space-y-4 text-mna-white/80">{children}</div>
+      <div className="space-y-4 text-ink/80">{children}</div>
     </section>
   );
 }
 
 export function ReaderEnd({ documentId }: { documentId: string }) {
   return (
-    <div className="mt-14 pt-8 border-t border-mna-white/15 flex items-center gap-4">
-      <div className="w-3 h-3 border border-mna-white/55" aria-hidden />
-      <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-        End of document
-      </p>
-      <span aria-hidden className="flex-1 h-px bg-mna-white/15" />
-      <p className="text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55">
-        {documentId}
-      </p>
-    </div>
+    <p className="mt-14 border-t border-ink/20 pt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[15px] text-ink/60">
+      <span>End of document</span>
+      <span className="type-catalogue !text-[13px] break-all">{documentId}</span>
+    </p>
   );
 }
 
+/**
+ * A small drawn mark that older Commons pages set beside an eyebrow. The
+ * redesign no longer uses it; it is kept, restyled for ink on bone, so pages
+ * that still import it keep building until they are moved over.
+ */
 export function ScratchMark() {
   return (
     <svg
@@ -117,7 +102,7 @@ export function ScratchMark() {
       viewBox="0 0 22 6"
       fill="none"
       aria-hidden
-      className="text-mna-white/45 shrink-0"
+      className="text-ink/40 shrink-0"
     >
       <line x1="0" y1="3" x2="14" y2="3" stroke="currentColor" strokeWidth="0.6" />
       <line x1="16" y1="2" x2="22" y2="4" stroke="currentColor" strokeWidth="0.6" />

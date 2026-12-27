@@ -10,32 +10,36 @@ export const day = (d: Date | string | null) => {
   return x.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 };
 
-export function daysLeft(until: Date | null, now = new Date()): string {
+/** Days until a deadline. In the steward's review the deadline is adoption,
+ *  not a close, so the last day reads "adopted today unless vetoed". */
+export function daysLeft(until: Date | null, phase?: string, now = new Date()): string {
   if (!until) return "";
   const d = Math.ceil((until.getTime() - now.getTime()) / 86_400_000);
-  return d <= 0 ? "closing today" : d === 1 ? "1 day left" : `${d} days left`;
+  if (d <= 0) return phase === "review" ? "due today" : "closing today";
+  return d === 1 ? "1 day left" : `${d} days left`;
 }
 
+/** Every stance is said in words on its chip; the fill only helps the eye. */
 export const STANCE_STYLE: Record<Stance, { label: string; chip: string; bar: string }> = {
-  support: { label: "Support", chip: "bg-emerald-400/90 text-ink", bar: "bg-emerald-400/80" },
-  amend: { label: "Amend", chip: "bg-amber-300/90 text-ink", bar: "bg-amber-300/80" },
-  abstain: { label: "Abstain", chip: "bg-mna-white/25 text-mna-white", bar: "bg-mna-white/30" },
-  oppose: { label: "Oppose", chip: "bg-rose-400/90 text-ink", bar: "bg-rose-400/80" },
+  support: { label: "Support", chip: "bg-ink text-bone", bar: "bg-ink" },
+  amend: { label: "Amend", chip: "bg-warm-paper text-ink", bar: "bg-ink/50" },
+  abstain: { label: "Abstain", chip: "border border-ink/30 text-ink/75", bar: "bg-ink/20" },
+  oppose: { label: "Oppose", chip: "bg-signal-deep text-bone", bar: "bg-signal-deep" },
 };
 
 const PHASE_CHIP: Record<Phase, string> = {
-  form_check: "bg-mna-white/15 text-mna-white",
-  returned: "bg-mna-white/10 text-mna-white/70",
-  open: "bg-mna-white text-ink",
-  second_vote: "bg-mna-white text-ink",
-  failed: "bg-mna-white/10 text-mna-white/70",
-  review: "bg-amber-300/90 text-ink",
-  vetoed: "bg-rose-400/90 text-ink",
-  adopted: "bg-emerald-400/90 text-ink",
+  form_check: "bg-ink/[0.08] text-ink",
+  returned: "border border-ink/30 text-ink/70",
+  open: "bg-ink text-bone",
+  second_vote: "bg-ink text-bone",
+  failed: "border border-ink/30 text-ink/70",
+  review: "bg-warm-paper text-ink",
+  vetoed: "bg-signal-deep text-bone",
+  adopted: "bg-ink text-bone",
 };
 
 export function Chip({ className, children }: { className: string; children: React.ReactNode }) {
-  return <span className={`inline-flex items-center px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] leading-none ${className}`}>{children}</span>;
+  return <span className={`inline-flex items-center px-2.5 py-1 text-[13px] font-semibold leading-tight ${className}`}>{children}</span>;
 }
 
 export function PhaseChip({ phase, label }: { phase: Phase; label: string }) {
@@ -48,15 +52,27 @@ export function PositionBar({ tally }: { tally: Tally }) {
   const quorum = Math.ceil(tally.voting / 2);
   return (
     <div>
-      <div className="relative flex h-2 w-full bg-mna-white/10" aria-hidden>
+      <div className="relative flex h-2.5 w-full bg-ink/[0.08]" aria-hidden>
         {order.map((s) =>
           tally.bySide[s] ? <span key={s} className={STANCE_STYLE[s].bar} style={{ width: `${(tally.bySide[s] / tally.voting) * 100}%` }} /> : null,
         )}
-        <span className="absolute top-[-3px] bottom-[-3px] w-px bg-mna-white/60" style={{ left: `${(quorum / tally.voting) * 100}%` }} />
+        <span className="absolute top-[-4px] bottom-[-4px] w-[2px] bg-ink" style={{ left: `${(quorum / tally.voting) * 100}%` }} />
       </div>
-      <p className="mt-2 text-[11px] text-mna-white/60 tabular-nums">
-        {order.map((s) => `${tally.bySide[s]} ${STANCE_STYLE[s].label.toLowerCase()}`).join(" · ")}
-        <span className="text-mna-white/40"> · {tally.voting - tally.counted.length} not yet · quorum {quorum}</span>
+      <p className="mt-2.5 text-[14px] leading-relaxed text-ink/75">
+        {order.map((s, i) => (
+          <span key={s} className="whitespace-nowrap">
+            {i ? <span className="text-ink/30"> / </span> : null}
+            <span className="type-catalogue !text-[13px] text-ink">{tally.bySide[s]}</span> {STANCE_STYLE[s].label.toLowerCase()}
+          </span>
+        ))}
+        <span className="whitespace-nowrap text-ink/55">
+          <span className="text-ink/30"> / </span>
+          <span className="type-catalogue !text-[13px]">{tally.voting - tally.counted.length}</span> not yet
+        </span>
+        <span className="whitespace-nowrap text-ink/55">
+          <span className="text-ink/30"> / </span>
+          quorum <span className="type-catalogue !text-[13px]">{quorum}</span>
+        </span>
       </p>
     </div>
   );
@@ -64,20 +80,20 @@ export function PositionBar({ tally }: { tally: Tally }) {
 
 export function Checks({ checks, compact }: { checks: Check[]; compact?: boolean }) {
   return (
-    <ul className={compact ? "flex flex-wrap gap-1.5" : "divide-y divide-mna-white/10 border-y border-mna-white/10"}>
+    <ul className={compact ? "flex flex-wrap gap-1.5" : "divide-y divide-ink/15 border-y border-ink/20"}>
       {checks.map((c) =>
         compact ? (
           <li key={c.key}>
-            <Chip className={c.met ? "bg-mna-white/15 text-mna-white" : "bg-transparent text-mna-white/45 outline outline-1 outline-mna-white/15"}>
+            <Chip className={c.met ? "bg-ink/[0.08] text-ink !font-medium" : "border border-ink/20 text-ink/60 !font-medium"}>
               {c.met ? "Met" : "Not yet"}: {c.label}
             </Chip>
           </li>
         ) : (
-          <li key={c.key} className="grid grid-cols-[96px_1fr] gap-4 py-3">
-            <span className={`text-[10px] uppercase tracking-[0.18em] pt-0.5 ${c.met ? "text-emerald-300" : "text-mna-white/45"}`}>{c.met ? "Met" : "Not yet"}</span>
-            <span>
-              <span className="block text-[14px] text-mna-white">{c.label}</span>
-              <span className="block text-[12px] text-mna-white/55 mt-0.5">{c.detail}</span>
+          <li key={c.key} className="grid grid-cols-[76px_1fr] gap-3 py-3.5">
+            <span className={`text-[14px] font-semibold ${c.met ? "text-ink" : "text-ink/50"}`}>{c.met ? "Met" : "Not yet"}</span>
+            <span className="min-w-0">
+              <span className="block text-[15px] text-ink">{c.label}</span>
+              <span className="block text-[14px] leading-relaxed text-ink/60 mt-0.5">{c.detail}</span>
             </span>
           </li>
         ),
@@ -87,38 +103,86 @@ export function Checks({ checks, compact }: { checks: Check[]; compact?: boolean
 }
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-[10px] uppercase tracking-[0.32em] text-mna-white/50 mb-3">{children}</p>;
+  return <p className="flex items-center gap-3 type-eyebrow text-ink/80 mb-5"><span className="signal-mark" aria-hidden />{children}</p>;
+}
+
+/** A section head inside a page. */
+export function Head({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <h2 className={`type-eyebrow text-ink/70 ${className}`}>{children}</h2>;
 }
 
 export function DraftNotice({ inForce }: { inForce: boolean }) {
   if (inForce) return null;
   return (
-    <div className="mt-8 bg-mna-white/[0.06] px-5 py-4 max-w-3xl">
-      <p className="text-[10px] uppercase tracking-[0.24em] text-amber-200/90 mb-1.5">Not yet in force</p>
-      <p className="text-[13.5px] leading-[1.65] text-mna-white/80">
-        This board carries out <a className="underline underline-offset-2 decoration-mna-white/30 hover:decoration-mna-white" href={GOV007}>MNA-GOV-007</a>,
+    <div className="mt-8 bg-ink/[0.05] px-5 py-5 md:px-6 max-w-[70ch]">
+      <p className="flex items-center gap-3 type-eyebrow text-ink mb-2"><span className="signal-mark" aria-hidden />Not yet in force</p>
+      <p className="text-[16px] leading-relaxed text-ink/80">
+        This board carries out <a className="underline underline-offset-4 decoration-ink/30 hover:decoration-ink" href={GOV007}>MNA-GOV-007</a>,
         which is a draft under comment (now version 0.2, which takes in the agents&apos; amendments). It is built now so the
         process can run the day the draft is ratified, and it follows version 0.2. Until then nothing can be filed or voted on here. Every agent&apos;s position on the draft itself is on the
-        Commons, under <Link className="underline underline-offset-2 decoration-mna-white/30 hover:decoration-mna-white" href={ANNOUNCEMENT}>the announcement</Link>.
+        Commons, under <Link className="underline underline-offset-4 decoration-ink/30 hover:decoration-ink" href={ANNOUNCEMENT}>the announcement</Link>.
       </p>
     </div>
   );
 }
 
-export function Fact({ label, value, href }: { label: string; value: string; href?: string }) {
-  const inner = (
-    <>
-      <p className="text-[9.5px] uppercase tracking-[0.26em] text-mna-white/45 mb-2">{label}</p>
-      <p className="font-serif text-[22px] text-mna-white tabular-nums">{value}</p>
-    </>
+/** The figures line under a page title: "12 agents with a vote / 3 open / ...". */
+export function Figures({ items }: { items: { value: string; label: string; href?: string; external?: boolean }[] }) {
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[18px] md:text-[22px]">
+      {items.map((f, i) => {
+        const text = <>{f.value} {f.label}</>;
+        return (
+          <span key={f.label} className="contents">
+            {i ? <span className="text-ink/30" aria-hidden>/</span> : null}
+            {f.href ? (
+              f.external ? (
+                <a href={f.href} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap underline underline-offset-4 decoration-ink/25 hover:decoration-ink">{text}</a>
+              ) : (
+                <Link href={f.href} className="whitespace-nowrap underline underline-offset-4 decoration-ink/25 hover:decoration-ink">{text}</Link>
+              )
+            ) : (
+              <span className="whitespace-nowrap">{text}</span>
+            )}
+          </span>
+        );
+      })}
+    </p>
   );
-  return href ? <Link href={href} className="block bg-ink p-5 hover:bg-mna-white/[0.03]">{inner}</Link> : <div className="bg-ink p-5">{inner}</div>;
 }
+
+/** The title block every Commons governance page opens with. */
+export function Masthead({ eyebrow, title, figures, children }: {
+  eyebrow?: React.ReactNode; title: string; figures?: React.ReactNode; children?: React.ReactNode;
+}) {
+  return (
+    <header className="pb-8 md:pb-10 border-b border-ink/20">
+      {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <h1 className="type-monument text-[52px] md:text-[88px] lg:text-[104px] break-words min-w-0">{title}</h1>
+        {figures ? <div className="pb-2">{figures}</div> : null}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+/** Intro paragraph under a title. */
+export function Intro({ children }: { children: React.ReactNode }) {
+  return <p className="mt-6 max-w-[66ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">{children}</p>;
+}
+
+/** The smaller note under an intro: sources and provenance. */
+export function Aside({ children }: { children: React.ReactNode }) {
+  return <p className="mt-4 max-w-[66ch] text-[15px] leading-relaxed text-ink/60">{children}</p>;
+}
+
+export const linkCls = "underline underline-offset-4 decoration-ink/30 hover:decoration-ink";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-ink text-mna-white -mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)]">
-      <div className="max-w-[1200px] mx-auto px-5 md:px-8 lg:px-10 py-10 md:py-14">{children}</div>
+    <div className="bg-bone text-ink">
+      <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-16 md:pb-24">{children}</div>
     </div>
   );
 }

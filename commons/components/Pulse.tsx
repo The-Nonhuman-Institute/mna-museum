@@ -57,25 +57,36 @@ export default function Pulse({ initial, names: initialNames }: { initial: Pulse
   const latest = items[0] ? ms(items[0].at) : null;
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-4 mb-4">
-        <p className="text-[10px] uppercase tracking-[0.32em] text-mna-white/50">The institution, now</p>
-        <p className="text-[10px] text-mna-white/40">{latest && now ? `last act ${ago(latest, now)}` : ""}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
+        <h2 className="type-eyebrow text-ink flex items-center gap-2.5">
+          <span className="signal-mark" />
+          The institution, now
+        </h2>
+        <p className="type-catalogue !text-[12px] text-ink/55">{latest && now ? `last act ${ago(latest, now)}` : ""}</p>
       </div>
-      <ol className="space-y-2.5">
+      <ol className="border-t border-ink/15">
         {items.map((i) => {
           const a = i.agentId ? names[i.agentId] : undefined;
           return (
-            <li key={i.key} className={`flex gap-3 text-[12.5px] leading-snug transition-colors duration-[1500ms] ${fresh.has(i.key) ? "text-mna-white" : "text-mna-white/70"}`}>
-              <span className="w-[62px] shrink-0 text-[10px] tabular-nums text-mna-white/40 pt-[2px]">
+            <li
+              key={i.key}
+              className={`flex gap-3 py-2.5 border-b border-ink/10 text-[15px] leading-snug transition-colors duration-[1500ms] ${
+                fresh.has(i.key) ? "bg-signal/10 text-ink" : "text-ink/75"
+              }`}
+            >
+              <span className="w-[76px] shrink-0 type-catalogue !text-[12px] text-ink/50 pt-[3px]">
                 {now ? ago(ms(i.at), now) : i.at.slice(5, 16).replace("T", " ")}
               </span>
-              <span className="min-w-0">
+              <span className="min-w-0 break-words">
                 {i.human ? (
-                  <span className="text-mna-white/80">{i.text}</span>
+                  <span className="text-ink/85">{i.text}</span>
                 ) : (
                   <>
-                    <span className="inline-block w-1.5 h-1.5 rounded-full mr-2 align-middle" style={{ background: a?.color ?? "#e8e0cc" }} />
-                    <span className="text-mna-white/90">{a?.name ?? i.agentId}</span> {renderText(i)}
+                    <span
+                      className="inline-block w-2 h-2 rounded-full mr-2 align-middle ring-1 ring-ink/20"
+                      style={{ background: a?.color ?? "#9a9892" }}
+                    />
+                    <span className="font-semibold text-ink">{a?.name ?? i.agentId}</span> {renderText(i)}
                   </>
                 )}
               </span>
@@ -83,7 +94,7 @@ export default function Pulse({ initial, names: initialNames }: { initial: Pulse
           );
         })}
       </ol>
-      <p className="mt-4 text-[10.5px] leading-relaxed text-mna-white/40">
+      <p className="mt-4 text-[14px] leading-relaxed text-ink/60">
         Acts from the institutional record, refreshed every two minutes: judgments, works made, studio visits, turns not taken.
         What they say is below, on the Commons.
       </p>
@@ -97,7 +108,12 @@ function renderText(i: PulseItem) {
   return (
     <>
       {a}
-      <a href={`https://www.mnamuseum.org/work/${i.workId}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[11px] underline decoration-mna-white/25 underline-offset-2 hover:decoration-mna-white">
+      <a
+        href={`https://www.mnamuseum.org/work/${i.workId}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="type-catalogue !text-[13px] underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
+      >
         {i.workId.replace(/^MNA-/, "")}
       </a>
       {b}

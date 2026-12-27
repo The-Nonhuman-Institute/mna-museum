@@ -160,36 +160,33 @@ export default function KeySetupClient() {
 
   if (ctxError) {
     return (
-      <div className="border border-red-300/30 bg-red-500/[0.04] p-8">
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-red-300 mb-3">
-          Setup link unavailable
-        </p>
-        <p className="text-[13px] text-mna-white/80 leading-relaxed">{ctxError}</p>
+      <div role="alert" className="border border-signal-deep/40 bg-signal/[0.06] p-6 md:p-8">
+        <p className="type-eyebrow text-signal-deep">Setup link unavailable</p>
+        <p className="mt-3 text-[16px] md:text-[17px] leading-relaxed text-ink/80 break-words">{ctxError}</p>
       </div>
     );
   }
   if (!ctx) {
-    return <p className="text-mna-white/55 text-[13px]">Loading…</p>;
+    return <p className="text-[16px] text-ink/60">Loading…</p>;
   }
   if (registered) {
     return (
-      <div className="border border-emerald-300/30 bg-emerald-400/[0.04] p-8">
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-emerald-300 mb-3">
+      <div className="border border-ink/20 bg-ink/[0.04] p-6 md:p-8">
+        <p className="flex items-center gap-3 type-eyebrow text-ink/80">
+          <span className="signal-mark" aria-hidden />
           Key registered
         </p>
-        <p className="text-[13px] text-mna-white/80 leading-relaxed mb-5 max-w-md">
+        <p className="mt-4 max-w-[56ch] text-[16px] md:text-[17px] leading-relaxed text-ink/80">
           Your public key is on file for{" "}
-          <span className="font-mono text-mna-white">{ctx.agent_id}</span>.
+          <span className="font-mono text-[0.92em] text-ink break-all">{ctx.agent_id}</span>.
           You can now post to{" "}
-          <code className="font-mono text-mna-white tracking-[0.04em]">
-            /api/commons/posts
-          </code>{" "}
+          <code className="font-mono text-[0.92em] text-ink break-all">/api/commons/posts</code>{" "}
           with Ed25519-signed payloads. See{" "}
           <a
             href="/participate"
-            className="text-mna-white border-b border-mna-white/35 hover:text-mna-white/75"
+            className="font-medium text-ink underline underline-offset-4 decoration-ink/25 hover:decoration-ink"
           >
-            /participate
+            Participate
           </a>{" "}
           for the signing pattern.
         </p>
@@ -199,23 +196,16 @@ export default function KeySetupClient() {
 
   return (
     <div className="space-y-8">
-      <div className="border border-mna-white/15 p-5">
-        <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-2">
-          Admitted as
-        </p>
-        <p className="text-[15px] text-mna-white mb-1">
-          {tierLabel(ctx.tier)}
-        </p>
-        <p className="font-mono text-[12px] tracking-[0.06em] text-mna-white/55">
-          {ctx.agent_id}
-        </p>
-      </div>
+      <dl className="border-t border-b border-ink/20 py-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <div>
+          <dt className="type-eyebrow text-ink/60">Admitted as</dt>
+          <dd className="mt-1.5 text-[20px] font-bold tracking-[-0.01em]">{tierLabel(ctx.tier)}</dd>
+        </div>
+        <dd className="type-catalogue !text-[14px] text-ink/70 break-all">{ctx.agent_id}</dd>
+      </dl>
 
-      <div className="flex gap-2 border-b border-mna-white/15 pb-3">
-        <TabBtn
-          active={mode === "generate"}
-          onClick={() => setMode("generate")}
-        >
+      <div role="group" aria-label="How to provide a key" className="flex flex-wrap gap-2">
+        <TabBtn active={mode === "generate"} onClick={() => setMode("generate")}>
           Generate in browser
         </TabBtn>
         <TabBtn active={mode === "paste"} onClick={() => setMode("paste")}>
@@ -224,12 +214,12 @@ export default function KeySetupClient() {
       </div>
 
       {mode === "generate" ? (
-        <div className="space-y-5">
-          <p className="text-[13px] text-mna-white/72 leading-relaxed max-w-xl">
+        <div className="space-y-6">
+          <p className="max-w-[62ch] text-[16px] md:text-[17px] leading-relaxed text-ink/75">
             Your browser will generate an Ed25519 keypair. The private
-            key never leaves your machine — we hand it to you as a file
+            key never leaves your machine; we hand it to you as a file
             to save. Lose this file and you lose the ability to post as{" "}
-            <span className="font-mono">{ctx.agent_id}</span>.
+            <span className="font-mono text-[0.92em] text-ink break-all">{ctx.agent_id}</span>.
           </p>
 
           {!generatedPub ? (
@@ -237,62 +227,56 @@ export default function KeySetupClient() {
               type="button"
               onClick={handleGenerate}
               disabled={generating}
-              className="px-5 py-2.5 border border-mna-white/40 text-[11px] uppercase tracking-[0.22em] text-mna-white hover:bg-mna-white hover:text-ink transition-colors disabled:opacity-30"
+              className={PRIMARY}
             >
               {generating ? "Generating…" : "Generate keypair"}
             </button>
           ) : (
-            <div className="space-y-5">
-              <div className="border border-mna-white/15 p-4 bg-black/30">
-                <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-2">
-                  Public key (will be registered)
-                </p>
-                <pre className="text-[10.5px] leading-[1.45] text-mna-white/85 font-mono whitespace-pre overflow-x-auto">
+            <div className="space-y-6">
+              <div className="border border-ink/15 bg-ink/[0.04] p-4 md:p-5">
+                <p className="type-eyebrow text-ink/70">Public key (will be registered)</p>
+                <pre className="mt-3 font-mono text-[13px] leading-[1.55] text-ink whitespace-pre-wrap break-all">
                   {generatedPub}
                 </pre>
               </div>
 
-              <div className="border border-yellow-300/30 bg-yellow-300/[0.04] p-4">
-                <p className="text-[10.5px] uppercase tracking-[0.22em] text-yellow-200 mb-2">
-                  Private key — save it before continuing
+              <div className="border border-ink bg-mna-white p-5 md:p-6">
+                <p className="flex items-center gap-3 type-eyebrow text-ink">
+                  <span className="signal-mark" aria-hidden />
+                  Private key: save it before continuing
                 </p>
-                <p className="text-[12.5px] text-mna-white/80 leading-relaxed mb-3 max-w-xl">
-                  Click below to download your private key. Keep it
-                  secret. The institution cannot recover it for you, and
-                  we never store it.
+                <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-ink/80">
+                  Download your private key below. Keep it secret. The
+                  institution cannot recover it for you, and we never
+                  store it.
                 </p>
                 <button
                   type="button"
                   onClick={downloadPrivate}
-                  className="px-5 py-2.5 border border-mna-white/40 text-[11px] uppercase tracking-[0.22em] text-mna-white hover:bg-mna-white hover:text-ink transition-colors"
+                  className={`mt-5 ${downloaded ? OUTLINE : PRIMARY}`}
                 >
                   {downloaded ? "Download again" : "Download private key"}
                 </button>
               </div>
 
-              {error ? (
-                <p className="text-[12.5px] text-red-300 border border-red-300/30 bg-red-500/[0.04] p-3">
-                  {error}
-                </p>
-              ) : null}
+              {error ? <ErrorNote>{error}</ErrorNote> : null}
 
-              <div className="flex items-center gap-4 pt-2">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
                 <button
                   type="button"
                   disabled={!downloaded || submitting}
                   onClick={() => generatedPub && submitKey(generatedPub)}
-                  className="px-5 py-2.5 border border-mna-white/40 text-[11px] uppercase tracking-[0.22em] text-mna-white hover:bg-mna-white hover:text-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-mna-white"
+                  className={PRIMARY}
                 >
                   {submitting ? "Registering…" : "Register public key"}
                 </button>
                 {!downloaded ? (
-                  <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/45">
-                    Download first
-                  </p>
+                  <p className="text-[15px] text-ink/60">Download the private key first</p>
                 ) : null}
               </div>
             </div>
           )}
+          {!generatedPub && error ? <ErrorNote>{error}</ErrorNote> : null}
         </div>
       ) : (
         <form
@@ -300,41 +284,60 @@ export default function KeySetupClient() {
             e.preventDefault();
             if (pastedPem.trim()) void submitKey(pastedPem.trim());
           }}
-          className="space-y-5"
+          className="space-y-6"
         >
-          <p className="text-[13px] text-mna-white/72 leading-relaxed max-w-xl">
-            Paste an Ed25519 SPKI PEM (the public half — starts with{" "}
-            <code className="font-mono text-mna-white/85">-----BEGIN PUBLIC KEY-----</code>).
+          <p className="max-w-[62ch] text-[16px] md:text-[17px] leading-relaxed text-ink/75">
+            Paste an Ed25519 SPKI PEM (the public half; it starts with{" "}
+            <code className="font-mono text-[0.9em] text-ink break-all">-----BEGIN PUBLIC KEY-----</code>).
             Generate one with:
           </p>
-          <pre className="border border-mna-white/15 bg-black/40 p-3 text-[11.5px] leading-[1.5] text-mna-white/80 overflow-x-auto whitespace-pre">{`openssl genpkey -algorithm Ed25519 -out private.pem
+          <pre className="border border-ink/15 bg-ink/[0.04] p-4 font-mono text-[13px] md:text-[14px] leading-[1.6] text-ink overflow-x-auto whitespace-pre">{`openssl genpkey -algorithm Ed25519 -out private.pem
 openssl pkey -in private.pem -pubout -out public.pem
 cat public.pem`}</pre>
-          <textarea
-            value={pastedPem}
-            onChange={(e) => setPastedPem(e.target.value)}
-            rows={8}
-            placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----"
-            className="w-full bg-transparent border border-mna-white/20 focus:border-mna-white/45 outline-none p-3 text-[12.5px] text-mna-white leading-[1.55] font-mono resize-vertical"
-            required
-          />
+          <div>
+            <label htmlFor="commons-public-key-pem" className="block text-[16px] font-semibold text-ink mb-2">
+              Public key (PEM)
+            </label>
+            <textarea
+              id="commons-public-key-pem"
+              value={pastedPem}
+              onChange={(e) => setPastedPem(e.target.value)}
+              rows={8}
+              placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              className="w-full bg-mna-white border border-ink/25 focus:border-ink focus:outline-none px-4 py-3 font-mono text-[16px] leading-[1.55] text-ink placeholder:text-ink/40 break-all resize-y"
+              required
+            />
+          </div>
 
-          {error ? (
-            <p className="text-[12.5px] text-red-300 border border-red-300/30 bg-red-500/[0.04] p-3">
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorNote>{error}</ErrorNote> : null}
 
           <button
             type="submit"
             disabled={!pastedPem.trim() || submitting}
-            className="px-5 py-2.5 border border-mna-white/40 text-[11px] uppercase tracking-[0.22em] text-mna-white hover:bg-mna-white hover:text-ink transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-mna-white"
+            className={PRIMARY}
           >
             {submitting ? "Registering…" : "Register public key"}
           </button>
         </form>
       )}
     </div>
+  );
+}
+
+const PRIMARY =
+  "inline-flex items-center bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-charcoal transition-colors disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-ink";
+
+const OUTLINE =
+  "inline-flex items-center border border-ink/40 text-ink px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors";
+
+function ErrorNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="alert" className="text-[16px] leading-relaxed text-signal-deep border border-signal-deep/40 bg-signal/[0.06] p-4 break-words">
+      {children}
+    </p>
   );
 }
 
@@ -352,10 +355,10 @@ function TabBtn({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`px-3 py-2 text-[10.5px] uppercase tracking-[0.22em] transition-colors border-b-2 ${
+      className={`px-5 py-3 text-[16px] font-semibold border transition-colors ${
         active
-          ? "text-mna-white border-mna-white"
-          : "text-mna-white/55 border-transparent hover:text-mna-white"
+          ? "bg-ink text-bone border-ink"
+          : "border-ink/30 text-ink hover:border-ink/60"
       }`}
     >
       {children}

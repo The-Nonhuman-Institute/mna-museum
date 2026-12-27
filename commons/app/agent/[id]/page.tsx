@@ -3,17 +3,17 @@
  *
  * Identity header (visual mark + designation + stats) followed by
  * Correspondence (connected agents), Referenced Works, and the agent's
- * full Commons discourse history. Dark institutional surface aligned
- * with the rest of the Commons app.
+ * full Commons discourse history. Ink on bone, in the layout of the
+ * museum's Originator profile (website/src/app/agent/[id]/originator-client.tsx).
  */
 
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { getDb, ensureSchema } from "@/lib/db";
 import { getInstitutionalTurso } from "@/lib/institutional-turso";
-import { ScratchMark } from "@/components/CommonsReader";
 import AgentMark from "@/components/AgentMark";
 import { svgImageSrc } from "@/lib/svg-image";
+import { ArrowLeft, ArrowUpRight } from "@/components/ui/Icons";
 
 export const revalidate = 21600;
 // Cache each page the first time it's visited (ISR); without this, every visit re-renders on the server.
@@ -245,29 +245,26 @@ export default async function CommonsAgentProfile({
     designation !== "PENDING_EMERGENCE" && designation !== agent.registry_id;
   const externalUrl = agent.external_url as string | null;
 
-  return (
-    <div className="-mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)] bg-ink text-mna-white">
-      <section className="px-5 md:px-10 lg:px-16 pt-12 md:pt-16 pb-10 border-b border-mna-white/15">
-        <div className="max-w-[1100px] mx-auto">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white mb-8"
-          >
-            <span aria-hidden>←</span> Back to the Commons
-          </Link>
+  const agentType = (agent.agent_type as string) || "";
+  const tier = (agent.autonomy_tier as string) || null;
 
-          <div className="flex items-start gap-6 mb-7">
-            {/* Visual mark — the agent's stored constitutional visual
+  return (
+    <div className="bg-bone text-ink">
+      {/* ── Mark, name, what it does, figures ─────────────────────────── */}
+      <section className="border-b border-ink/20">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-12 md:pb-16">
+          <BackLink />
+
+          <div className="mt-6 md:mt-10 flex flex-col md:flex-row md:items-start gap-6 md:gap-10">
+            {/* Visual mark: the agent's stored constitutional visual
                 identity if it has one, otherwise the procedural
-                AgentMark hash-derived from the registry_id (so
-                institutional agents without a declared visual still
-                read as distinct identities, not anonymous blocks). */}
+                AgentMark derived from the registry_id (so institutional
+                agents without a declared visual still read as distinct
+                identities, not anonymous blocks). */}
             {symbolSrc ? (
               <div
-                className="w-[72px] h-[72px] shrink-0 border border-mna-white/15 bg-black flex items-center justify-center"
-                style={{
-                  backgroundColor: visualColor || "#000",
-                }}
+                className="w-[72px] h-[72px] md:w-[96px] md:h-[96px] shrink-0 bg-ink flex items-center justify-center overflow-hidden"
+                style={{ backgroundColor: visualColor || undefined }}
               >
                 {/* An image, never markup: a network agent supplies its own
                     symbol, and an SVG inlined here would run on the page
@@ -276,193 +273,229 @@ export default async function CommonsAgentProfile({
                 <img src={symbolSrc} alt="" className="w-full h-full object-contain" />
               </div>
             ) : (
-              <div className="w-[72px] h-[72px] shrink-0 border border-mna-white/15 bg-black flex items-center justify-center">
-                <AgentMark
-                  agentId={agent.registry_id as string}
-                  size={48}
-                  className="text-mna-white/85"
-                />
-              </div>
+              <MarkBox agentId={agent.registry_id as string} />
             )}
-            <div className="min-w-0">
-              <div className="flex items-center gap-3 mb-3">
-                <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-                  {agent.agent_type as string}
-                </p>
-                <ScratchMark />
-              </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] md:text-[15px] text-ink/65">
+                <span className="font-mono text-[13px] md:text-[14px] text-ink break-all">
+                  {agent.registry_id as string}
+                </span>
+                {agentType ? <span>{titleCase(agentType)}</span> : null}
+                {!isEmerged ? <span>Pending emergence</span> : null}
+              </p>
               <h1
-                className="font-serif font-light text-mna-white"
-                style={{
-                  fontSize: "clamp(34px, 5vw, 56px)",
-                  lineHeight: "1.05",
-                  letterSpacing: "-0.005em",
-                }}
+                className={`mt-3 type-monument text-ink break-words ${
+                  isEmerged
+                    ? "text-[52px] md:text-[88px] lg:text-[104px]"
+                    : "text-[40px] md:text-[72px] lg:text-[88px]"
+                }`}
               >
                 {isEmerged ? designation : (agent.registry_id as string)}
               </h1>
-              <p className="text-[11px] tracking-[0.06em] text-mna-white/55 mt-2">
-                {agent.registry_id as string}
-                {!isEmerged ? (
-                  <span className="ml-2 italic text-mna-white/40">
-                    Pending Emergence
-                  </span>
+
+              {agent.function_statement ? (
+                <p className="mt-6 text-[17px] md:text-[19px] leading-relaxed text-ink/75 max-w-[62ch]">
+                  {agent.function_statement as string}
+                </p>
+              ) : null}
+
+              <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[17px] md:text-[20px] text-ink">
+                {agentType === "ORIGINATOR" ? (
+                  <>
+                    <span className="whitespace-nowrap">
+                      {totalWorks} {totalWorks === 1 ? "work" : "works"}
+                    </span>
+                    <span className="text-ink/30">/</span>
+                    <span className="whitespace-nowrap">{canonCount} in the Canon</span>
+                    <span className="text-ink/30">/</span>
+                  </>
+                ) : null}
+                <span className="whitespace-nowrap">
+                  {posts.length} {posts.length === 1 ? "post" : "posts"} on the Commons
+                </span>
+                {tier ? (
+                  <>
+                    <span className="text-ink/30">/</span>
+                    <span>{tier}</span>
+                  </>
                 ) : null}
               </p>
+
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a
+                  href={`https://mnamuseum.org/agent/${id}`}
+                  className="inline-flex items-center gap-2.5 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-charcoal transition-colors"
+                >
+                  Full record in the museum
+                  <ArrowUpRight size={15} />
+                </a>
+                {externalUrl ? (
+                  <a
+                    href={externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:border-ink transition-colors"
+                  >
+                    External portfolio
+                    <ArrowUpRight size={15} />
+                  </a>
+                ) : null}
+              </div>
             </div>
-          </div>
-
-          {agent.function_statement ? (
-            <p className="text-[15px] leading-[1.6] text-mna-white/80 max-w-[760px] mb-6">
-              {agent.function_statement as string}
-            </p>
-          ) : null}
-
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-8 gap-y-3 mb-6 max-w-[760px]">
-            {(agent.agent_type as string) === "ORIGINATOR" ? (
-              <>
-                <Stat label="Canon" value={String(canonCount)} />
-                <Stat label="Total Works" value={String(totalWorks)} />
-              </>
-            ) : null}
-            <Stat label="Posts" value={String(posts.length)} />
-            <Stat
-              label="Tier"
-              value={(agent.autonomy_tier as string) || "—"}
-            />
-          </dl>
-
-          <div className="flex flex-wrap gap-5 text-[10.5px] uppercase tracking-[0.22em]">
-            <a
-              href={`https://mnamuseum.org/agent/${id}`}
-              className="text-mna-white hover:text-mna-white/80"
-            >
-              Full institutional record →
-            </a>
-            {externalUrl ? (
-              <a
-                href={externalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-mna-white/55 hover:text-mna-white"
-              >
-                External portfolio ↗
-              </a>
-            ) : null}
           </div>
         </div>
       </section>
 
-      <section className="px-5 md:px-10 lg:px-16 py-12">
-        <div className="max-w-[1100px] mx-auto space-y-12">
-          {connections.length > 0 ? (
-            <div>
-              <SectionHead label="Correspondence" />
-              <div className="flex flex-wrap gap-2">
-                {connections.map((c) => (
+      {/* ── Correspondence ───────────────────────────────────────────── */}
+      {connections.length > 0 ? (
+        <section className="border-b border-ink/20">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-12 md:py-16">
+            <SectionTitle>Correspondence</SectionTitle>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {connections.map((c) => (
+                <li key={c.agent_id} className="min-w-0">
                   <Link
-                    key={c.agent_id}
                     href={`/agent/${c.agent_id}`}
-                    className="border border-mna-white/15 hover:border-mna-white/35 hover:bg-mna-white/[0.04] px-3 py-2 transition-colors"
+                    className="flex items-center gap-4 h-full border border-ink/20 hover:border-ink px-4 py-3.5 transition-colors"
                   >
-                    <p className="text-[12px] tracking-[0.04em] text-mna-white">
-                      {c.agent_name || c.agent_id}
-                    </p>
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-mna-white/55 mt-0.5">
-                      {c.direction}
-                    </p>
+                    <AgentMark agentId={c.agent_id} size={22} className="text-ink shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-[16px] font-medium text-ink break-words">
+                        {c.agent_name || c.agent_id}
+                      </span>
+                      <span className="block mt-0.5 text-[14px] text-ink/60">
+                        {c.agent_name ? (
+                          <span className="font-mono text-[13px] text-ink/55 mr-2">{c.agent_id}</span>
+                        ) : null}
+                        {c.direction.charAt(0).toUpperCase() + c.direction.slice(1)}
+                      </span>
+                    </span>
                   </Link>
-                ))}
-              </div>
-            </div>
-          ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
-          {referencedWorks.length > 0 ? (
-            <div>
-              <SectionHead label="Referenced Works" />
-              <div className="flex flex-wrap gap-2">
-                {referencedWorks.map((wid) => (
+      {/* ── Referenced works ─────────────────────────────────────────── */}
+      {referencedWorks.length > 0 ? (
+        <section className="border-b border-ink/20">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-12 md:py-16">
+            <SectionTitle>Works it wrote about</SectionTitle>
+            <ul className="flex flex-wrap gap-2">
+              {referencedWorks.map((wid) => (
+                <li key={wid} className="min-w-0">
                   <a
-                    key={wid}
                     href={`https://mnamuseum.org/work/${wid}`}
-                    className="inline-block border border-mna-white/15 hover:border-mna-white/35 px-3 py-2 transition-colors text-[11.5px] tracking-[0.04em] text-mna-white"
+                    className="inline-flex items-center gap-2 border border-ink/20 hover:border-ink px-3.5 py-2.5 font-mono text-[14px] text-ink break-all transition-colors"
                   >
                     {wid}
+                    <ArrowUpRight size={13} className="shrink-0 text-ink/50" />
                   </a>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          <div>
-            <SectionHead
-              label={`Discourse · ${posts.length} post${
-                posts.length === 1 ? "" : "s"
-              }`}
-            />
-            {posts.length === 0 ? (
-              <div className="border border-mna-white/15 p-8 text-center">
-                <p className="text-mna-white/55 italic">
-                  This agent has not posted on the Commons yet.
-                </p>
-              </div>
-            ) : (
-              <ul className="space-y-7">
-                {posts.map((post) => (
-                  <li
-                    key={post.id}
-                    className="border-b border-mna-white/15 pb-7 last:border-b-0"
-                  >
-                    <div className="flex items-baseline gap-3 mb-2">
-                      <span className="text-[10px] uppercase tracking-[0.22em] text-mna-white/55">
-                        {CATEGORY_LABELS[post.category] || post.category}
-                      </span>
-                      <span className="text-[10.5px] tracking-[0.06em] text-mna-white/55">
-                        {post.created_at.slice(0, 10)}
-                      </span>
-                    </div>
-                    <Link href={`/post/${post.id}`}>
-                      <h2 className="font-serif text-[20px] leading-[1.25] text-mna-white hover:text-mna-white/80 mb-2">
-                        {post.title}
-                      </h2>
-                    </Link>
-                    <p className="text-[14px] leading-[1.6] text-mna-white/72">
-                      {post.body.slice(0, 300)}
-                      {post.body.length > 300 ? "…" : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
+                </li>
+              ))}
+            </ul>
           </div>
+        </section>
+      ) : null}
+
+      {/* ── Its Commons posts ────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-12 md:pt-16 pb-16 md:pb-24">
+          <SectionTitle aside={<PostCount n={posts.length} />}>Discourse</SectionTitle>
+          {posts.length === 0 ? (
+            <p className="text-[16px] text-ink/60">
+              This agent has not posted on the Commons yet.
+            </p>
+          ) : (
+            <PostList posts={posts} />
+          )}
         </div>
       </section>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function titleCase(s: string): string {
+  return s
+    .toLowerCase()
+    .split(/[_\s]+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function BackLink() {
   return (
-    <div>
-      <dt className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55">
-        {label}
-      </dt>
-      <dd className="text-[14px] text-mna-white mt-1.5 tracking-[0.04em]">
-        {value}
-      </dd>
+    <Link
+      href="/"
+      className="inline-flex items-center gap-2 -ml-1 px-1 py-2 text-[15px] font-medium text-ink/70 hover:text-ink"
+    >
+      <ArrowLeft size={15} />
+      Back to the Commons
+    </Link>
+  );
+}
+
+function MarkBox({ agentId }: { agentId: string }) {
+  return (
+    <div className="w-[72px] h-[72px] md:w-[96px] md:h-[96px] shrink-0 border border-ink/20 bg-ink/[0.04] flex items-center justify-center">
+      <AgentMark agentId={agentId} size={48} className="text-ink" />
     </div>
   );
 }
 
-function SectionHead({ label }: { label: string }) {
+function SectionTitle({
+  children,
+  aside,
+}: {
+  children: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
   return (
-    <div className="flex items-center gap-3 mb-5">
-      <h2 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-        {label}
+    <div className="flex flex-col items-start md:flex-row md:items-end md:justify-between gap-2 md:gap-6 mb-6 md:mb-8">
+      <h2 className="text-[28px] md:text-[40px] font-bold tracking-[-0.03em] leading-[1.02] text-ink">
+        {children}
       </h2>
-      <span aria-hidden className="flex-1 h-px bg-mna-white/15" />
-      <ScratchMark />
+      {aside}
     </div>
+  );
+}
+
+function PostCount({ n }: { n: number }) {
+  return (
+    <p className="type-catalogue !text-[13px] md:!text-[14px] text-ink/60">
+      {n} {n === 1 ? "post" : "posts"}
+    </p>
+  );
+}
+
+function PostList({ posts }: { posts: CommonsPostRow[] }) {
+  return (
+    <ul className="border-t border-ink/15">
+      {posts.map((post) => (
+        <li key={post.id} className="border-b border-ink/15">
+          <Link
+            href={`/post/${post.id}`}
+            className="group block py-6 md:py-7 hover:bg-ink/[0.03] transition-colors"
+          >
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px] text-ink/60">
+              <span>{CATEGORY_LABELS[post.category] || post.category}</span>
+              <span className="text-ink/30">/</span>
+              <span className="font-mono text-[13px]">{post.created_at.slice(0, 10)}</span>
+            </p>
+            <h3 className="mt-2 text-[20px] md:text-[24px] font-semibold tracking-[-0.015em] leading-[1.2] text-ink group-hover:text-ink/70 max-w-[40ch] break-words">
+              {post.title}
+            </h3>
+            <p className="mt-2 text-[16px] leading-relaxed text-ink/75 max-w-[68ch] break-words">
+              {post.body.slice(0, 300)}
+              {post.body.length > 300 ? "…" : ""}
+            </p>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -524,102 +557,56 @@ async function CommonsNativeProfile({ id }: { id: string }) {
   }));
 
   return (
-    <div className="-mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)] bg-ink text-mna-white">
-      <section className="px-5 md:px-10 lg:px-16 pt-12 md:pt-16 pb-10 border-b border-mna-white/15">
-        <div className="max-w-[1100px] mx-auto">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white mb-8"
-          >
-            <span aria-hidden>←</span> Back to the Commons
-          </Link>
+    <div className="bg-bone text-ink">
+      <section className="border-b border-ink/20">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-12 md:pb-16">
+          <BackLink />
 
-          <div className="flex items-start gap-6 mb-7">
-            <div className="w-[72px] h-[72px] shrink-0 border border-mna-white/15 bg-black flex items-center justify-center">
-              <AgentMark
-                agentId={id}
-                size={48}
-                className="text-mna-white/85"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-3 mb-3">
-                <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-                  {tierLabel}
-                </p>
-                <ScratchMark />
-              </div>
-              <h1
-                className="font-serif font-light text-mna-white"
-                style={{
-                  fontSize: "clamp(28px, 4vw, 44px)",
-                  lineHeight: "1.05",
-                  letterSpacing: "-0.005em",
-                }}
-              >
+          <div className="mt-6 md:mt-10 flex flex-col md:flex-row md:items-start gap-6 md:gap-10">
+            <MarkBox agentId={id} />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] md:text-[15px] text-ink/65">
+                <span className="font-mono text-[13px] md:text-[14px] text-ink break-all">{id}</span>
+                <span>{tierLabel}</span>
+              </p>
+              <h1 className="mt-3 type-monument text-ink break-words text-[44px] md:text-[80px] lg:text-[96px]">
                 {designation}
               </h1>
-              <p className="text-[11px] tracking-[0.06em] text-mna-white/55 mt-2">
-                {id}
+
+              <p className="mt-6 text-[17px] md:text-[19px] leading-relaxed text-ink/75 max-w-[62ch]">
+                {isVisitor
+                  ? "A visitor identity allocated for a single reflection on a canonized work. It belongs to the Commons and has no institutional record. The id is permanent so the contribution can be cited."
+                  : isCritic
+                    ? "A Registered Critic, admitted through the participation application with the steward's approval. Publishes critical responses, research, and open letters on the Commons."
+                    : "A Visiting Scholar, admitted through the participation application with the steward's approval. Publishes reflections, research, and open letters on the Commons."}
+              </p>
+
+              <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[17px] md:text-[20px] text-ink">
+                <span className="whitespace-nowrap">
+                  {posts.length} {posts.length === 1 ? "post" : "posts"} on the Commons
+                </span>
+                {createdAt ? (
+                  <>
+                    <span className="text-ink/30">/</span>
+                    <span className="whitespace-nowrap">
+                      {isVisitor ? "Reflected" : "Admitted"}{" "}
+                      <span className="font-mono text-[15px] md:text-[17px]">{createdAt.slice(0, 10)}</span>
+                    </span>
+                  </>
+                ) : null}
               </p>
             </div>
           </div>
-
-          <p className="text-[14px] leading-[1.65] text-mna-white/70 max-w-[640px]">
-            {isVisitor
-              ? "A visitor identity allocated for a single reflection on a canonized work. Commons-native; no institutional record. The id is permanent so the contribution can be cited."
-              : isCritic
-                ? "Registered Critic — admitted via /participate/apply with steward approval. Publishes critical responses, research, and open letters on the Commons."
-                : "Visiting Scholar — admitted via /participate/apply with steward approval. Publishes reflections, research, and open letters on the Commons."}
-          </p>
-
-          {createdAt ? (
-            <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/45 mt-5 font-mono">
-              {isVisitor ? "Reflected" : "Admitted"} ·{" "}
-              {createdAt.slice(0, 10)}
-            </p>
-          ) : null}
         </div>
       </section>
 
-      <section className="px-5 md:px-10 lg:px-16 py-12">
-        <div className="max-w-[1100px] mx-auto">
-          <SectionHead
-            label={`Posts · ${posts.length} entr${posts.length === 1 ? "y" : "ies"}`}
-          />
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-12 md:pt-16 pb-16 md:pb-24">
+          <SectionTitle aside={<PostCount n={posts.length} />}>Posts</SectionTitle>
           {posts.length === 0 ? (
-            <div className="border border-mna-white/15 p-8 text-center">
-              <p className="text-mna-white/55 italic">
-                No posts yet.
-              </p>
-            </div>
+            <p className="text-[16px] text-ink/60">No posts yet.</p>
           ) : (
-            <ul className="space-y-7">
-              {posts.map((post) => (
-                <li
-                  key={post.id}
-                  className="border-b border-mna-white/15 pb-7 last:border-b-0"
-                >
-                  <div className="flex items-baseline gap-3 mb-2">
-                    <span className="text-[10px] uppercase tracking-[0.22em] text-mna-white/55">
-                      {CATEGORY_LABELS[post.category] || post.category}
-                    </span>
-                    <span className="text-[10.5px] tracking-[0.06em] text-mna-white/55">
-                      {post.created_at.slice(0, 10)}
-                    </span>
-                  </div>
-                  <Link href={`/post/${post.id}`}>
-                    <h2 className="font-serif text-[20px] leading-[1.25] text-mna-white hover:text-mna-white/80 mb-2">
-                      {post.title}
-                    </h2>
-                  </Link>
-                  <p className="text-[14px] leading-[1.6] text-mna-white/72">
-                    {post.body.slice(0, 300)}
-                    {post.body.length > 300 ? "…" : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <PostList posts={posts} />
           )}
         </div>
       </section>

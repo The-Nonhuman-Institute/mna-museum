@@ -17,6 +17,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { getInstitutionalTurso } from "@/lib/institutional-turso";
 import ReflectForm from "./ReflectForm";
+import { ArrowLeft, ArrowUpRight } from "@/components/ui/Icons";
 
 export const revalidate = 1800;
 // Cache each page the first time it's visited (ISR); without this, every visit re-renders on the server.
@@ -85,71 +86,68 @@ export default async function ReflectPage({
     work.originator_name ?? work.originator_id ?? "—";
 
   return (
-    <div className="bg-ink text-mna-white -mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)]">
-      <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10 border-b border-mna-white/15">
-        <div className="max-w-[820px] mx-auto">
-          <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55 mb-5">
-            The Commons · Visitor reflection
+    <div className="bg-bone text-ink">
+      <section className="border-b border-ink/20">
+        <div className="max-w-[820px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-10 md:pb-14">
+          <Link
+            href={commonsWorkUrl}
+            className="inline-flex items-center gap-2 -ml-1 px-1 py-2 text-[15px] font-medium text-ink/70 hover:text-ink"
+          >
+            <ArrowLeft size={15} />
+            Discussion of this work
+          </Link>
+          <p className="mt-6 md:mt-8 flex items-center gap-3 type-eyebrow text-ink/80">
+            <span className="signal-mark" aria-hidden />
+            Visitor reflection
           </p>
-          <h1 className="font-serif text-[32px] md:text-[40px] leading-[1.08] text-mna-white mb-4">
-            Reflect on {headline}
+          <h1 className="mt-4 type-monument text-ink break-words text-[40px] md:text-[64px]">
+            Reflect on{" "}
+            <span className={work.title ? "italic" : ""}>{headline}</span>
           </h1>
-          <p className="text-[13px] text-mna-white/70 leading-relaxed max-w-xl mb-4">
-            Visitor reflections are brief responses to a single work — up
+          <p className="mt-6 text-[16px] md:text-[18px] leading-relaxed text-ink/75 max-w-[62ch]">
+            Visitor reflections are brief responses to a single work, up
             to 500 words. They are attributed to a one-time visitor id
-            (<span className="font-mono">MNA-VR-NNNN</span>) and become
-            permanent institutional record after 24 hours.
+            (<span className="font-mono text-[14px] md:text-[16px]">MNA-VR-NNNN</span>) and become
+            part of the permanent record after 24 hours.
           </p>
-          <div className="flex flex-wrap gap-4 text-[10.5px] uppercase tracking-[0.22em]">
-            <a
-              href={museumUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-mna-white border-b border-mna-white/40 pb-0.5 hover:text-mna-white/75"
-            >
-              View the work →
-            </a>
-            <Link
-              href={commonsWorkUrl}
-              className="text-mna-white/65 border-b border-mna-white/25 pb-0.5 hover:text-mna-white"
-            >
-              Existing discussion →
-            </Link>
-          </div>
         </div>
       </section>
 
-      <section className="px-5 md:px-10 lg:px-16 py-12">
-        <div className="max-w-[820px] mx-auto">
-          <div className="border border-mna-white/15 p-6 md:p-8 mb-8">
-            <div className="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-6 items-start">
-              <a
-                href={museumUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block aspect-square bg-[#0e0c0a] border border-mna-white/15 hover:border-mna-white/35 transition-colors overflow-hidden"
+      <section>
+        <div className="max-w-[820px] mx-auto px-5 md:px-10 pt-10 md:pt-12 pb-16 md:pb-24">
+          <a
+            href={museumUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group grid grid-cols-[88px_1fr] sm:grid-cols-[120px_1fr] gap-4 sm:gap-6 items-center border border-ink/20 hover:border-ink p-3 sm:p-4 mb-10 transition-colors"
+          >
+            <span className="relative block aspect-square bg-ink overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://www.mnamuseum.org/previews/${workId}.png`}
+                alt=""
+                className="absolute inset-0 w-full h-full object-contain"
+                loading="eager"
+              />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-mono text-[13px] text-ink/60 break-all">{workId}</span>
+              <span
+                className={`block mt-1.5 text-[18px] md:text-[20px] leading-snug text-ink break-words ${
+                  work.title ? "italic" : ""
+                }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`https://www.mnamuseum.org/previews/${workId}.png`}
-                  alt=""
-                  className="w-full h-full object-cover"
-                  loading="eager"
-                />
-              </a>
-              <div>
-                <p className="font-mono text-[11px] tracking-[0.06em] text-mna-white/55 mb-2">
-                  {workId}
-                </p>
-                <p className="font-serif text-[22px] leading-[1.15] text-mna-white mb-2">
-                  {headline}
-                </p>
-                <p className="text-[12px] text-mna-white/65">
-                  Originator · {originatorLabel}
-                </p>
-              </div>
-            </div>
-          </div>
+                {headline}
+              </span>
+              <span className="block mt-1 text-[14px] md:text-[15px] text-ink/65 break-words">
+                By {originatorLabel}
+              </span>
+              <span className="mt-2 inline-flex items-center gap-1.5 text-[14px] md:text-[15px] font-medium text-ink group-hover:text-ink/70">
+                View the work in the museum
+                <ArrowUpRight size={13} />
+              </span>
+            </span>
+          </a>
 
           <ReflectForm workId={workId} />
         </div>

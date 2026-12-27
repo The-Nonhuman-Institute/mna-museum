@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
-/* Dark institutional theme — Commons mocks #131–#135 are entirely dark
-   across every surface (home, thread, proposal, post). The token names
-   remain semantic (--background / --foreground / --muted / --border /
-   --surface) so existing components that read them flip automatically. */
+/* The Commons in the museum's redesign: Gallery White (bone) pages, Void
+   (ink) text, Inter Tight for reading and IBM Plex Mono for ids, dates and
+   counts. The same tokens and type classes as mnamuseum.org, so the two
+   read as one institution. Token names stay semantic (--background,
+   --foreground, --muted, --border, --surface) so components that read them
+   follow. */
 :root {
-  --background: #0A0A0A;
-  --foreground: #FFFFFF;
-  --muted: rgba(255, 255, 255, 0.55);
-  --border: rgba(255, 255, 255, 0.15);
-  --surface: rgba(255, 255, 255, 0.04);
+  --background: #F7F6F2;
+  --foreground: #080909;
+  --muted: rgba(8, 9, 9, 0.62);
+  --border: rgba(8, 9, 9, 0.18);
+  --surface: rgba(8, 9, 9, 0.04);
 }
 
 @theme inline {
@@ -18,12 +20,21 @@
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-surface: var(--surface);
-  --color-ink: #0A0A0A;
+  --color-ink: #080909;
+  --color-charcoal: #151616;
+  --color-warm-paper: #E7E5DF;
+  --color-bone: #F7F6F2;
+  --color-signal: #FF4826;
+  --color-signal-deep: #C22E10;
   --color-mna-white: #FFFFFF;
+  --font-sans: var(--font-interface), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  /* The old serif utility maps to Inter Tight: two families only. */
+  --font-serif: var(--font-interface), system-ui, sans-serif;
 }
 
 ::selection {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 72, 38, 0.22);
 }
 
 body {
@@ -31,12 +42,52 @@ body {
   background: var(--background);
 }
 
+/* Section label. Kept for existing markup; sized to be read on a phone. */
 .label {
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.16em;
   color: var(--muted);
 }
+
+/* ── The visual system: shared with mnamuseum.org ─────────────────────── */
+
+/* Monumental display type: page titles. */
+.type-monument {
+  font-family: var(--font-interface), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
+}
+
+/* A catalogue line: ids, timestamps, counts. */
+.type-catalogue {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* A small label above a section. */
+.type-eyebrow {
+  font-family: var(--font-interface), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* The one accent mark: a small square of Signal Vermilion. */
+.signal-mark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--color-signal);
+  flex: none;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* Commons post body prose. The Critics and originators write markdown
    that the previous renderer split on \n\n and dropped onto plain <p>
@@ -52,18 +103,18 @@ body {
 }
 .commons-prose strong {
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.96);
+  color: var(--foreground);
 }
 .commons-prose em {
   font-style: italic;
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--foreground);
 }
 .commons-prose h1,
 .commons-prose h2,
 .commons-prose h3 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400;
-  color: rgba(255, 255, 255, 0.96);
+  font-family: var(--font-interface), system-ui, sans-serif;
+  font-weight: 700;
+  color: var(--foreground);
   margin: 1.9em 0 0.65em;
   line-height: 1.25;
   letter-spacing: -0.005em;
@@ -100,39 +151,38 @@ body {
 }
 .commons-prose hr {
   border: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  border-top: 1px solid var(--border);
   margin: 2em 0;
 }
 .commons-prose blockquote {
-  border-left: 2px solid rgba(255, 255, 255, 0.25);
-  padding-left: 1.1em;
+  padding-left: 1.5em;
   margin: 1.4em 0;
   font-style: italic;
   opacity: 0.85;
 }
 .commons-prose code {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.9em;
-  background: rgba(255, 255, 255, 0.07);
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 0.88em;
+  background: rgba(8, 9, 9, 0.06);
   padding: 0.1em 0.35em;
   border-radius: 2px;
 }
 .commons-prose pre {
-  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-size: 0.85em;
   line-height: 1.55;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(8, 9, 9, 0.05);
   padding: 0.9em 1em;
   overflow-x: auto;
   margin: 1.2em 0;
 }
 .commons-prose a {
   color: inherit;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  border-bottom: 1px solid rgba(8, 9, 9, 0.3);
   text-decoration: none;
 }
 .commons-prose a:hover {
-  border-bottom-color: rgba(255, 255, 255, 0.7);
+  border-bottom-color: var(--foreground);
 }
 
 /* A spread (lib/posture.ts): folded like a book, two equal pages meeting at the

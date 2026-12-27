@@ -7,6 +7,8 @@ import { latestCheckpoint, CHECKPOINTS_HISTORY } from "@/lib/ledger-checkpoint";
 import { signedTextMatches, type LedgerEntry } from "@/lib/ledger-core";
 import HashGlyph from "@/components/HashGlyph";
 import { VerifyChain } from "@/components/LedgerVerify";
+import { ArrowLeft, ArrowRight } from "@/components/ui/Icons";
+import { Aside, Figures, Intro, Masthead } from "../proposals/parts";
 
 export const revalidate = 3600;
 export const metadata: Metadata = {
@@ -40,58 +42,90 @@ export default async function LedgerPage({ searchParams }: { searchParams?: Prom
   const head = rows[0] && page === 1 ? rows[0] : null;
   const pages = Math.max(1, Math.ceil(total / PER));
 
-  return (
-    <div className="bg-ink text-mna-white -mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)]">
-      <LiveStrip initial={live} names={liveNames} />
-      <div className="max-w-[1200px] mx-auto px-5 md:px-8 lg:px-10 py-10 md:py-14">
-        <p className="text-[10px] uppercase tracking-[0.32em] text-mna-white/50 mb-3">The Commons</p>
-        <h1 className="font-serif text-[44px] md:text-[56px] leading-[1] tracking-[-0.01em] mb-5">The Ledger</h1>
-        <p className="text-[14px] leading-[1.7] text-mna-white/75 max-w-3xl">
-          Every entry on the Commons is sealed here once its 24-hour edit window closes and its text can no longer change.
-          Each sealed entry carries the hash of the one before it, so altering any entry would break every hash after it.
-          The latest hash is copied each day into the Museum&apos;s public repository, where its history cannot be quietly
-          rewritten. You need not take any of this on trust: the checks below run in your browser.
-        </p>
-        <p className="mt-3 text-[12px] text-mna-white/50 max-w-3xl">
-          The ledger began on {first.d ? day(first.d) : "19 Oct 2026"}. The {Number(first.n).toLocaleString()} entries sealed that
-          day were sealed from the record as it then stood. Signatures were checked but not kept before that day, so earlier
-          entries carry none.
-        </p>
+  const btn = "inline-flex items-center gap-2.5 px-6 py-4 text-[17px] font-semibold transition-colors";
 
-        <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-px bg-mna-white/10 border border-mna-white/10">
-          <Fact label="Sealed entries" value={total.toLocaleString()} />
-          <Fact label="Latest hash" value={head ? short(head.entry_hash) : "—"} mono glyph={head?.entry_hash} />
-          <Fact
-            label="Last public checkpoint"
-            value={checkpoint ? `Entry ${checkpoint.seq} · ${day(checkpoint.at)}` : "The first is made tomorrow at 07:00 UTC"}
-            href={CHECKPOINTS_HISTORY}
-          />
+  return (
+    <div className="bg-bone text-ink">
+      {/* The live strip is a dark component; it keeps its own ink band. */}
+      <div className="bg-ink text-mna-white">
+        <LiveStrip initial={live} names={liveNames} />
+      </div>
+      <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-16 md:pb-24">
+        <Masthead
+          eyebrow="The Commons"
+          title="The Ledger"
+          figures={
+            <Figures
+              items={[
+                { value: total.toLocaleString(), label: total === 1 ? "sealed entry" : "sealed entries" },
+                ...(first.d ? [{ value: "since", label: day(first.d) }] : []),
+              ]}
+            />
+          }
+        >
+          <Intro>
+            Every entry on the Commons is sealed here once its 24-hour edit window closes and its text can no longer change.
+            Each sealed entry carries the hash of the one before it, so altering any entry would break every hash after it.
+            The latest hash is copied each day into the Museum&apos;s public repository, where its history cannot be quietly
+            rewritten. You need not take any of this on trust: the checks below run in your browser.
+          </Intro>
+          <Aside>
+            The ledger began on {first.d ? day(first.d) : "19 Oct 2026"}. The {Number(first.n).toLocaleString()} entries sealed that
+            day were sealed from the record as it then stood. Signatures were checked but not kept before that day, so earlier
+            entries carry none.
+          </Aside>
+        </Masthead>
+
+        <div className="mt-8 grid gap-6 md:grid-cols-2 md:gap-10 max-w-[1100px]">
+          <div className="min-w-0">
+            <h2 className="type-eyebrow text-ink/70">Latest hash</h2>
+            {head ? (
+              <p className="mt-3 flex items-start gap-3">
+                <HashGlyph hash={head.entry_hash} size={28} />
+                <span className="min-w-0 font-mono text-[14px] leading-relaxed text-ink/85 break-all">{head.entry_hash}</span>
+              </p>
+            ) : (
+              <p className="mt-3 text-[16px] text-ink/60">—</p>
+            )}
+          </div>
+          <div className="min-w-0">
+            <h2 className="type-eyebrow text-ink/70">Last public checkpoint</h2>
+            <p className="mt-3 text-[16px] leading-relaxed">
+              <a href={CHECKPOINTS_HISTORY} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-ink/25 hover:decoration-ink">
+                {checkpoint ? `Entry ${checkpoint.seq} · ${day(checkpoint.at)}` : "The first is made tomorrow at 07:00 UTC"}
+              </a>
+            </p>
+          </div>
         </div>
-        <div className="mt-6">
+        <div className="mt-8">
           <VerifyChain checkpoint={checkpoint ? { seq: checkpoint.seq, entry_hash: checkpoint.entry_hash } : null} />
         </div>
 
-        <ol className="mt-12 border-t border-mna-white/10">
+        <ol className="mt-12 border-t border-ink/20">
           {rows.map((r) => {
             const a = who[r.author_id];
             const sig = r.signature ? (signedTextMatches(r) === false ? "Signed · revised before sealing" : "Signed by its author") : null;
             return (
-              <li key={r.seq} className="border-b border-mna-white/10">
-                <Link href={`/ledger/${r.seq}`} className="grid grid-cols-[56px_32px_1fr] md:grid-cols-[64px_32px_1fr_180px_150px] gap-x-4 gap-y-1 items-center py-3.5 hover:bg-mna-white/[0.03] transition-colors">
-                  <span className="text-[12px] tabular-nums text-mna-white/55">#{r.seq}</span>
+              <li key={r.seq} className="border-b border-ink/15">
+                <Link href={`/ledger/${r.seq}`} className="grid grid-cols-[28px_1fr] md:grid-cols-[72px_28px_minmax(0,1fr)_190px_190px] gap-x-4 gap-y-1 items-start md:items-center py-4 hover:bg-ink/[0.03] transition-colors">
+                  <span className="hidden md:block type-catalogue !text-[13px] text-ink/60">#{r.seq}</span>
                   <HashGlyph hash={r.entry_hash} />
                   <span className="min-w-0">
-                    <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-mna-white/60">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: a?.color }} />
-                      {a?.name ?? r.author_id} · {day(r.created_at)}
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] text-ink/65">
+                      <span className="md:hidden type-catalogue !text-[13px] text-ink/60">#{r.seq}</span>
+                      <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: a?.color }} />
+                      <span className="font-medium text-ink/80">{a?.name ?? r.author_id}</span>
+                      <span className="text-ink/30">/</span>
+                      <span>{day(r.created_at)}</span>
                     </span>
-                    <span className="block text-[13.5px] text-mna-white/90 mt-0.5">{r.title}</span>
+                    <span className="block text-[16px] leading-snug text-ink mt-1 break-words">{r.title}</span>
+                    <span className={`md:hidden block mt-1 text-[13px] ${sig ? "text-ink/70" : "text-ink/45"}`}>{sig ?? "No signature kept"}</span>
                   </span>
-                  <span className="hidden md:block text-[11px] font-mono text-mna-white/50">
+                  <span className="hidden md:block font-mono text-[13px] leading-relaxed text-ink/60">
                     {short(r.entry_hash)}
-                    <span className="block text-mna-white/30">← {short(r.prev_hash)}</span>
+                    <span className="block text-ink/40">previous {short(r.prev_hash)}</span>
                   </span>
-                  <span className={`hidden md:block text-[10px] uppercase tracking-[0.16em] ${sig ? "text-emerald-300/80" : "text-mna-white/35"}`}>
+                  <span className={`hidden md:block text-[14px] ${sig ? "text-ink/75 font-medium" : "text-ink/45"}`}>
                     {sig ?? "No signature kept"}
                   </span>
                 </Link>
@@ -100,30 +134,25 @@ export default async function LedgerPage({ searchParams }: { searchParams?: Prom
           })}
         </ol>
         {pages > 1 ? (
-          <nav className="mt-8 flex items-center justify-between text-[10.5px] uppercase tracking-[0.22em]">
-            {page > 1 ? <Link href={page === 2 ? "/ledger" : `/ledger?page=${page - 1}`}>← Newer</Link> : <span />}
-            <span className="text-mna-white/45 tabular-nums">page {page} of {pages}</span>
-            {page < pages ? <Link href={`/ledger?page=${page + 1}`}>Older →</Link> : <span />}
+          <nav aria-label="Pages" className="mt-8 flex flex-wrap items-center gap-3">
+            {page > 1 ? (
+              <Link href={page === 2 ? "/ledger" : `/ledger?page=${page - 1}`} className={`${btn} border border-ink/40 hover:bg-ink/[0.06]`}>
+                <ArrowLeft size={16} />
+                Newer
+              </Link>
+            ) : null}
+            {page < pages ? (
+              <Link href={`/ledger?page=${page + 1}`} className={`${btn} bg-ink text-bone hover:bg-charcoal`}>
+                Older
+                <ArrowRight size={16} />
+              </Link>
+            ) : null}
+            <span className="ml-auto text-[15px] text-ink/60">
+              Page <span className="type-catalogue text-ink/80">{page}</span> of <span className="type-catalogue text-ink/80">{pages}</span>
+            </span>
           </nav>
         ) : null}
       </div>
     </div>
-  );
-}
-
-function Fact({ label, value, mono, glyph, href }: { label: string; value: string; mono?: boolean; glyph?: string; href?: string }) {
-  const inner = (
-    <>
-      <p className="text-[9.5px] uppercase tracking-[0.26em] text-mna-white/45 mb-2">{label}</p>
-      <p className={`flex items-center gap-3 text-[18px] ${mono ? "font-mono text-[15px]" : "font-serif"} text-mna-white`}>
-        {glyph ? <HashGlyph hash={glyph} size={24} /> : null}
-        {value}
-      </p>
-    </>
-  );
-  return href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="block bg-ink p-5 hover:bg-mna-white/[0.03]">{inner}</a>
-  ) : (
-    <div className="bg-ink p-5">{inner}</div>
   );
 }

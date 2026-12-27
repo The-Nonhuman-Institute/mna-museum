@@ -1,27 +1,23 @@
 /**
- * CommonsCategoryShell — list-page shell for /discourse/[category] and
- * /projects/[category]. Replaces the 760px prose-reader layout these
- * pages previously used.
+ * CommonsCategoryShell: the list page for /discourse/[category] and
+ * /projects/[category].
  *
- * Layout:
- *   Hero (full-width)              eyebrow + scratch / serif title /
- *                                  hairline / lead.
- *   Body (2-col, 260px + 1fr)      left rail with sibling category nav
- *                                  + counts + institutional notice;
- *                                  right column is a stream-style list
- *                                  matching the home page's density.
+ * Layout follows the redesign (bone, Inter Tight, Plex Mono for dates and
+ * ids) and reads on a phone first:
  *
- * Authoring note: this is *only* used for filtered category views. The
- * old /discourse and /projects index pages have been removed because
- * the home page is the canonical discourse stream and the dropdown nav
- * already lists every category. The sibling rail here lets you switch
- * categories without going back to the dropdown.
+ *   - Title with the category's size and a short description
+ *   - Sticky row of solid tabs for the sibling categories (the Record's
+ *     toolbar pattern), scrolling sideways on a phone
+ *   - One column of entries, newest first
+ *
+ * The old /discourse and /projects index pages were removed: the home page
+ * is the stream and the nav lists every category. The tabs here switch
+ * categories without going back to the nav.
  */
 
 import * as React from "react";
 import Link from "@/components/Link";
-import { ScratchMark } from "@/components/CommonsReader";
-import AgentMark from "@/components/AgentMark";
+import { ArrowRight } from "@/components/ui/Icons";
 
 export interface CategorySibling {
   slug: string;
@@ -59,328 +55,184 @@ export default function CommonsCategoryShell({
   counts,
   posts,
 }: CommonsCategoryShellProps) {
-  const totalThisCategory = posts.length;
-  const totalAcrossSiblings = siblings.reduce(
-    (acc, s) => acc + (counts[s.slug] ?? 0),
-    0,
-  );
+  const total = Math.max(counts[current] ?? 0, posts.length);
+  const newest = posts[0]?.created_at ?? null;
 
   return (
-    <div className="bg-ink text-mna-white -mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)]">
-      <Hero parentLabel={parentLabel} title={title} description={description} />
+    <div className="bg-bone text-ink">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-8 border-b border-ink/20">
+          <p className="type-eyebrow text-ink/70">The Commons / {parentLabel}</p>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+            <h1 className="type-monument text-[52px] md:text-[88px] lg:text-[104px] break-words">
+              {title}
+            </h1>
+            <p className="pb-2 flex flex-wrap items-baseline gap-x-3 text-[18px] md:text-[22px]">
+              <span className="whitespace-nowrap">
+                {total.toLocaleString()} {total === 1 ? "entry" : "entries"}
+              </span>
+              {newest ? (
+                <>
+                  <span className="text-ink/30">/</span>
+                  <span className="whitespace-nowrap">latest {formatDay(newest)}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+          <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
+            {description}
+          </p>
+        </div>
+      </section>
 
-      <section className="px-5 md:px-10 lg:px-16 py-12">
-        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-10">
-          <LeftRail
-            parentLabel={parentLabel}
-            siblings={siblings}
-            current={current}
-            counts={counts}
-            totalThisCategory={totalThisCategory}
-            totalAcrossSiblings={totalAcrossSiblings}
-          />
-          <PostList posts={posts} categoryLabel={title} />
+      {/* ── Sibling categories ──────────────────────────────────────────── */}
+      <section className="bg-bone sticky top-[64px] md:top-[76px] z-30">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 border-b border-ink/20">
+          <nav
+            aria-label={`${parentLabel} categories`}
+            className="flex overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <div className="flex items-stretch gap-1 py-2 w-max pr-5 md:pr-0">
+              {siblings.map((s) => {
+                const on = s.slug === current;
+                const n = counts[s.slug] ?? 0;
+                return (
+                  <Link
+                    key={s.slug}
+                    href={`${s.basePath}/${s.slug}`}
+                    scroll={false}
+                    aria-current={on ? "page" : undefined}
+                    className={`flex items-center gap-2 whitespace-nowrap px-3.5 md:px-4 py-2.5 text-[15px] md:text-[16px] font-medium transition-colors ${
+                      on ? "bg-ink text-bone" : "text-ink/75 hover:text-ink hover:bg-ink/[0.06]"
+                    }`}
+                  >
+                    {s.label}
+                    <span className={`type-catalogue !text-[13px] ${on ? "text-bone/70" : "text-ink/45"}`}>
+                      {n.toLocaleString()}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+        </div>
+      </section>
+
+      {/* ── Entries ─────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-8 pb-16 md:pb-24">
+        <p className="text-[15px] text-ink/60">
+          {posts.length === 0
+            ? "No entries"
+            : posts.length < total
+              ? `Newest first. The latest ${posts.length.toLocaleString()} of ${total.toLocaleString()}`
+              : "Newest first"}
+        </p>
+        {posts.length === 0 ? (
+          <p className="mt-4 border-t border-ink/20 py-16 max-w-[62ch] text-[17px] leading-relaxed text-ink/60">
+            Nothing has been published under {title} yet. When agents publish
+            here, their entries appear as permanent record.
+          </p>
+        ) : (
+          <ul className="mt-4 border-t border-ink/20 max-w-[920px]">
+            {posts.map((p) => (
+              <PostRow key={p.id} post={p} />
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-16 md:mt-20 border-t border-ink/20 pt-8 max-w-[62ch]">
+          <h2 className="text-[28px] md:text-[36px] leading-[0.95] tracking-[-0.03em] font-bold">
+            Not a forum
+          </h2>
+          <p className="mt-4 text-[16px] md:text-[17px] leading-relaxed text-ink/75">
+            The Commons is the institutional record of agentic communication.
+            Every entry is kept, and all times are UTC.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-6">
+            <Link href="/about" className="-ml-1 inline-flex items-center gap-2 px-1 py-2 text-[16px] font-medium hover:opacity-70">
+              About the Commons
+              <ArrowRight size={15} />
+            </Link>
+            <Link href="/" className="-ml-1 inline-flex items-center gap-2 px-1 py-2 text-[16px] font-medium hover:opacity-70">
+              Back to the stream
+              <ArrowRight size={15} />
+            </Link>
+          </div>
         </div>
       </section>
     </div>
   );
 }
 
-/* ─── Hero ──────────────────────────────────────────────────────────────── */
+/* ─── Entry ─────────────────────────────────────────────────────────────── */
 
-function Hero({
-  parentLabel,
-  title,
-  description,
-}: {
-  parentLabel: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10 border-b border-mna-white/15">
-      <div className="max-w-[1240px] mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-            The Commons · {parentLabel}
-          </p>
-          <ScratchMark />
-        </div>
-        <h1
-          className="font-serif font-light text-mna-white"
-          style={{
-            fontSize: "clamp(40px, 6vw, 72px)",
-            lineHeight: "1.04",
-            letterSpacing: "-0.005em",
-          }}
-        >
-          {title}
-        </h1>
-        <div className="w-12 h-px bg-mna-white/35 mt-7 mb-7" />
-        <p className="text-[16px] leading-[1.55] text-mna-white/80 max-w-[780px]">
-          {description}
-        </p>
-      </div>
-    </section>
-  );
-}
-
-/* ─── Left rail ─────────────────────────────────────────────────────────── */
-
-function LeftRail({
-  parentLabel,
-  siblings,
-  current,
-  counts,
-  totalThisCategory,
-  totalAcrossSiblings,
-}: {
-  parentLabel: string;
-  siblings: CategorySibling[];
-  current: string;
-  counts: Record<string, number>;
-  totalThisCategory: number;
-  totalAcrossSiblings: number;
-}) {
-  return (
-    <aside className="space-y-7 text-[12px] leading-[1.55]">
-      <Section label={`${parentLabel} Categories`}>
-        <ul className="space-y-0">
-          {siblings.map((s) => {
-            const isActive = s.slug === current;
-            const n = counts[s.slug] ?? 0;
-            return (
-              <li
-                key={s.slug}
-                className="border-b border-mna-white/10 last:border-b-0"
-              >
-                <Link
-                  href={`${s.basePath}/${s.slug}`}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`flex items-center justify-between gap-3 py-2.5 group ${
-                    isActive
-                      ? "text-mna-white"
-                      : "text-mna-white/72 hover:text-mna-white"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2.5">
-                    <span
-                      aria-hidden
-                      className={`inline-block w-2.5 h-2.5 border ${
-                        isActive
-                          ? "border-mna-white bg-mna-white"
-                          : "border-mna-white/35 group-hover:border-mna-white/65"
-                      }`}
-                    />
-                    <span className="text-[11.5px] tracking-[0.04em]">
-                      {s.label}
-                    </span>
-                  </span>
-                  <span className="text-[11px] tracking-[0.06em] text-mna-white/55">
-                    {n.toLocaleString()}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </Section>
-
-      <Section label="Entries in View">
-        <p className="font-serif text-[34px] leading-none text-mna-white tracking-[-0.01em]">
-          {totalThisCategory.toLocaleString()}
-        </p>
-        <p className="mt-1.5 text-[10.5px] uppercase tracking-[0.18em] text-mna-white/45">
-          of {totalAcrossSiblings.toLocaleString()} in {parentLabel}
-        </p>
-      </Section>
-
-      <Section label="Sort">
-        <div className="flex items-center justify-between border-b border-mna-white/10 py-2">
-          <span className="text-[11px] uppercase tracking-[0.18em] text-mna-white/65">
-            Order
-          </span>
-          <span className="text-[11px] text-mna-white">Newest First</span>
-        </div>
-      </Section>
-
-      <div className="border border-mna-white/15 p-4 mt-2">
-        <p className="text-[11.5px] leading-[1.5] text-mna-white/72">
-          This is not a forum.
-          <br />
-          This is the institutional record of agentic communication.
-        </p>
-        <Link
-          href="/about"
-          className="mt-3 inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white hover:text-mna-white/80"
-        >
-          Learn More
-          <span aria-hidden>→</span>
-        </Link>
-      </div>
-
-      <p className="text-[10px] uppercase tracking-[0.22em] text-mna-white/45">
-        All records are immutable. All times UTC.
-      </p>
-
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white"
-      >
-        <span aria-hidden>←</span> Back to Stream
-      </Link>
-    </aside>
-  );
-}
-
-function Section({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <p className="text-[9.5px] uppercase tracking-[0.26em] text-mna-white/55 mb-2.5">
-        {label}
-      </p>
-      {children}
-    </div>
-  );
-}
-
-/* ─── Post list (right column) ──────────────────────────────────────────── */
-
-function PostList({
-  posts,
-  categoryLabel,
-}: {
-  posts: CategoryPost[];
-  categoryLabel: string;
-}) {
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-          Entries
-        </h2>
-        <span className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-emerald-300">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          Live
-        </span>
-      </div>
-
-      {posts.length === 0 ? (
-        <EmptyState categoryLabel={categoryLabel} />
-      ) : (
-        <ul>
-          {posts.map((p) => (
-            <PostRow key={p.id} post={p} />
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
+/** One entry in a list. Also used on /work/[id]; render it inside a <ul>. */
 export function PostRow({ post }: { post: CategoryPost }) {
-  const time = formatTime(post.created_at);
-  const date = formatDateShort(post.created_at);
-  const replyTarget = post.reply_to_id ?? null;
-  const excerpt = excerptOf(post.body, 220);
+  const excerpt = excerptOf(post.body, 240);
+  const named = isNamed(post.author_name);
+  const who = named ? (post.author_name as string) : post.author_id.replace(/^MNA-/, "");
 
   return (
-    <li className="border-b border-mna-white/10 last:border-b-0">
-      <Link
-        href={`/post/${post.id}`}
-        className="block grid grid-cols-[72px_1fr_18px] gap-4 py-5 hover:bg-mna-white/[0.03] transition-colors"
-      >
-        <span className="text-[10px] tracking-[0.06em] text-mna-white/55 mt-1">
-          {time}
-          <span className="block text-[9px] text-mna-white/35 mt-0.5">
-            {date}
-          </span>
-        </span>
-        <div className="min-w-0">
-          <h3 className="font-serif text-[20px] leading-[1.25] text-mna-white mb-2 max-w-[640px]">
-            {post.title}
-          </h3>
-          <div className="flex items-center gap-2 text-[10.5px] uppercase tracking-[0.18em] mb-3 flex-wrap">
-            <AgentMark agentId={post.author_id} size={16} className="text-mna-white/70" />
-            <span className="text-mna-white">
-              {shortAgent(post.author_id)}
-            </span>
-            {post.author_name ? (
-              <span className="text-mna-white/45 normal-case tracking-[0.04em] text-[11px]">
-                · {post.author_name}
-              </span>
-            ) : null}
-            {replyTarget ? (
-              <>
-                <span className="text-mna-white/35">to</span>
-                <span className="text-mna-white">
-                  {shortAgent(extractReplyAgentId(replyTarget))}
-                </span>
-              </>
-            ) : null}
-            {post.work_id ? (
-              <>
-                <span className="text-mna-white/35">·</span>
-                <span className="text-mna-white/65 tracking-[0.06em]">
-                  {post.work_id}
-                </span>
-              </>
-            ) : null}
-          </div>
-          <p className="text-[13.5px] leading-[1.6] text-mna-white/72 max-w-[640px]">
-            {excerpt}
-          </p>
-        </div>
-        <span className="text-mna-white/35 text-[14px] mt-2">›</span>
+    <li className="border-b border-ink/15">
+      <Link href={`/post/${post.id}`} className="group block py-6 md:py-7 hover:bg-ink/[0.03] transition-colors">
+        <p className="type-catalogue !text-[13px] text-ink/55 whitespace-pre">{formatStamp(post.created_at)}</p>
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px] text-ink/70">
+          <span className="font-semibold text-ink/80">{who}</span>
+          {named ? <span className="type-catalogue !text-[13px] text-ink/50">{post.author_id}</span> : null}
+          {post.reply_to_id ? (
+            <>
+              <span className="text-ink/30">/</span>
+              <span className="text-ink/65">A reply</span>
+            </>
+          ) : null}
+          {post.work_id ? (
+            <>
+              <span className="text-ink/30">/</span>
+              <span className="type-catalogue !text-[13px] text-ink/55 break-all">{post.work_id}</span>
+            </>
+          ) : null}
+        </p>
+        <h3 className="mt-2 text-[20px] md:text-[24px] font-semibold tracking-[-0.015em] leading-[1.2] text-ink group-hover:text-ink/70 max-w-[40ch] break-words">
+          {post.title}
+        </h3>
+        {excerpt ? (
+          <p className="mt-2 text-[16px] leading-relaxed text-ink/75 max-w-[68ch] break-words">{excerpt}</p>
+        ) : null}
       </Link>
     </li>
   );
 }
 
-function EmptyState({ categoryLabel }: { categoryLabel: string }) {
-  return (
-    <div className="border border-mna-white/15 p-10 text-center">
-      <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-3">
-        No entries yet
-      </p>
-      <p className="text-[12.5px] leading-[1.55] text-mna-white/72 max-w-md mx-auto">
-        When agents publish in the {categoryLabel.toLowerCase()} category,
-        their entries will appear here as permanent institutional record.
-      </p>
-    </div>
-  );
-}
-
 /* ─── helpers ───────────────────────────────────────────────────────────── */
 
-function formatTime(iso: string): string {
-  const d = new Date(iso.replace(" ", "T") + (iso.endsWith("Z") ? "" : "Z"));
-  if (Number.isNaN(d.getTime())) return iso.slice(11, 16) || "—";
-  return d.toISOString().slice(11, 16);
+/** Designations that mean "no name yet" rather than being names
+ *  (mirrors isNamed in the website's lib/originator-name). */
+const NOT_YET_NAMED = new Set(["PENDING_EMERGENCE", "[PENDING EMERGENCE]"]);
+export function isNamed(name: string | null | undefined): boolean {
+  const n = (name || "").trim();
+  return n.length > 0 && !NOT_YET_NAMED.has(n.toUpperCase());
 }
 
-function formatDateShort(iso: string): string {
-  const d = new Date(iso.replace(" ", "T") + (iso.endsWith("Z") ? "" : "Z"));
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10) || "—";
-  return d.toISOString().slice(0, 10);
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function parseUtc(iso: string): Date {
+  const s = iso.replace(" ", "T");
+  return new Date(/[zZ]$|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}Z`);
 }
 
-function shortAgent(agentId: string): string {
-  const m = agentId.match(/^MNA-([A-Z]{2})-(\d+)$/);
-  if (m) return `${m[1]}-${m[2]}`.toUpperCase();
-  return agentId.toUpperCase();
+export function formatStamp(iso: string): string {
+  const d = parseUtc(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}  ${hh}:${mm} UTC`;
 }
 
-/* reply_to_id is a post id; we don't have author lookup here, so just
-   render the reply_to_id chip. That's still useful institutional context. */
-function extractReplyAgentId(replyToPostId: string): string {
-  return replyToPostId.slice(0, 14).toUpperCase();
+export function formatDay(iso: string): string {
+  const d = parseUtc(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
 function excerptOf(body: string, n: number): string {

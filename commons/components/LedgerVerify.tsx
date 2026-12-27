@@ -103,18 +103,18 @@ function Checker({ label, busy, run, lines }: { label: string; busy: boolean; ru
         type="button"
         onClick={run}
         disabled={busy}
-        className="border border-mna-white/40 hover:border-mna-white px-4 py-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white disabled:opacity-50"
+        className="border border-ink/40 hover:bg-ink/[0.06] px-6 py-4 text-[17px] font-semibold text-ink disabled:opacity-50 transition-colors"
       >
         {busy ? "Checking…" : label}
       </button>
       {lines ? (
-        <ul className="mt-4 space-y-1.5" aria-live="polite">
+        <ul className="mt-5 max-w-[70ch] divide-y divide-ink/10 border-y border-ink/15" aria-live="polite">
           {lines.map((l, i) => (
-            <li key={i} className="flex gap-2.5 text-[12.5px] leading-relaxed">
-              <span className={l.ok === true ? "text-emerald-300" : l.ok === false ? "text-red-300" : "text-mna-white/45"} aria-hidden>
-                {l.ok === true ? "✓" : l.ok === false ? "✗" : "·"}
+            <li key={i} className="grid grid-cols-[52px_1fr] gap-3 py-3 text-[15px] leading-relaxed">
+              <span className={`font-semibold ${l.ok === true ? "text-ink" : l.ok === false ? "text-signal-deep" : "text-ink/50"}`}>
+                {l.ok === true ? "Pass" : l.ok === false ? "Fail" : "Note"}
               </span>
-              <span className="text-mna-white/80">{l.text}</span>
+              <span className="min-w-0 text-ink/85 break-words">{l.text}</span>
             </li>
           ))}
         </ul>

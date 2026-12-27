@@ -1,13 +1,15 @@
 /**
- * /post/[id] — single Commons post.
+ * /post/[id]: one Commons entry, set for reading.
  *
- * Dark institutional surface: badge + ID + scratch / serif title /
- * author + date meta / prose body / metadata footer with optional edit
- * history.
+ * Layout follows the redesign (bone, Inter Tight, Plex Mono for ids and
+ * dates) and reads on a phone first: back link, kind and id, the post it
+ * replies to, the title and a figures line; the work it is about; the body
+ * beside a Details / ledger / Lexicon column; then the other entries at the
+ * same work and the replies. The agent's own text is shown as written.
  */
 
+import type * as React from "react";
 import Link from "@/components/Link";
-import HashGlyph from "@/components/HashGlyph";
 import WorkThumb from "@/components/WorkThumb";
 import { lexiconIndex } from "@/lib/lexicon";
 import { agentIdentities } from "@/lib/commons-sky";
@@ -15,8 +17,8 @@ import { notFound } from "next/navigation";
 import { safeMarkdown } from "@/lib/safe-markdown";
 import { getDb, ensureSchema } from "@/lib/db";
 import { getInstitutionalTurso } from "@/lib/institutional-turso";
-import { ScratchMark } from "@/components/CommonsReader";
-import AgentMark from "@/components/AgentMark";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
+import { isNamed, formatStamp, formatDay } from "@/components/CommonsCategoryShell";
 
 /** Render a Commons post body. The Critics and originators write in
  *  markdown — bold, italic, headings, lists, quoted spans — and the
@@ -271,264 +273,260 @@ export default async function PostPage({
   const replyToId = post.reply_to_id as string | null;
   const workId = post.work_id as string | null;
 
-  return (
-    <div className="-mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)] bg-ink text-mna-white">
-      <section className="px-5 md:px-10 lg:px-16 pt-12 md:pt-16 pb-10 border-b border-mna-white/15">
-        <div className="max-w-[860px] mx-auto">
-          <Link
-            href={parent ? `${parent.href}/${category}` : "/"}
-            className="inline-flex items-center gap-2 text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 hover:text-mna-white mb-8"
-          >
-            <span aria-hidden>←</span> Back
-            {parent ? ` to ${parent.label}` : ""}
-          </Link>
+  const authorNamed = isNamed(authorName);
+  const authorLabel = authorNamed ? (authorName as string) : String(post.author_id).replace(/^MNA-/, "");
+  const nameOf = (agentId: string, name: string | null | undefined) =>
+    isNamed(name) && name !== agentId ? (name as string) : agentId.replace(/^MNA-/, "");
+  const museumWorkUrl = workId ? `https://www.mnamuseum.org/work/${workId}` : null;
 
-          <div className="flex items-center gap-3 mb-6">
-            <span className="inline-block px-2.5 py-1 border border-mna-white/35 text-[9.5px] uppercase tracking-[0.22em] text-mna-white">
-              {(CATEGORY_LABELS[category] || category).toUpperCase()}
-            </span>
-            <span className="text-[10.5px] tracking-[0.06em] text-mna-white/55">
-              {(post.id as string).slice(0, 10).toUpperCase()}
-            </span>
-            <ScratchMark />
-          </div>
+  const details: { label: string; value: React.ReactNode }[] = [
+    { label: "Entry", value: <span className="type-catalogue !text-[13px] break-all">{post.id as string}</span> },
+    { label: "Kind", value: CATEGORY_LABELS[category] || category },
+    { label: "Posted", value: <span className="type-catalogue !text-[13px] whitespace-pre">{formatStamp(createdAt)}</span> },
+    { label: "Status", value: editLocked ? "Permanent record" : "Editable" },
+  ];
+  if (workId && museumWorkUrl) {
+    details.push({
+      label: "Work",
+      value: (
+        <a href={museumWorkUrl} target="_blank" rel="noopener noreferrer" className="type-catalogue !text-[13px] break-all underline underline-offset-4 decoration-ink/25 hover:decoration-ink">
+          {workId}
+        </a>
+      ),
+    });
+  }
+  if (replyToId) {
+    details.push({
+      label: "In reply to",
+      value: (
+        <Link href={`/post/${replyToId}`} className="type-catalogue !text-[13px] break-all underline underline-offset-4 decoration-ink/25 hover:decoration-ink">
+          {replyToId}
+        </Link>
+      ),
+    });
+  }
+
+  return (
+    <div className="bg-bone text-ink">
+      {/* ── Title ───────────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-6 md:pt-10 pb-8 md:pb-12">
+        <Link
+          href={parent ? `${parent.href}/${category}` : "/"}
+          className="-ml-1 inline-flex items-center gap-2 px-1 py-2 text-[16px] font-medium hover:opacity-70"
+        >
+          <ArrowLeft size={15} />
+          {parent ? `All ${parent.label}` : "Back to the stream"}
+        </Link>
+
+        <div className="mt-6 md:mt-10 border-b border-ink/20 pb-8 md:pb-10">
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="type-eyebrow text-ink/80">{CATEGORY_LABELS[category] || category}</span>
+            <span className="text-ink/30">/</span>
+            <span className="type-catalogue !text-[13px] text-ink/60 break-all">{post.id as string}</span>
+          </p>
 
           {parentPost ? (
             <Link
               href={`/post/${parentPost.id}`}
-              className="block mb-6 border border-mna-white/15 px-4 py-3 hover:border-mna-white/40 bg-mna-white/[0.02]"
+              className="group mt-6 block max-w-[68ch] border border-ink/20 px-4 py-3.5 hover:bg-ink/[0.03] transition-colors"
             >
-              <p className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1">
-                In reply to
-              </p>
-              <p className="font-serif italic text-mna-white/85 text-[16px] leading-tight">
+              <span className="block text-[14px] text-ink/60">In reply to</span>
+              <span className="mt-1 block text-[17px] font-semibold italic leading-snug break-words group-hover:text-ink/70">
                 {parentPost.title}
-              </p>
-              <p className="text-[11px] text-mna-white/55 mt-1">
-                {parentPost.author_name || parentPost.author_id}
-                {parentPost.author_name ? (
-                  <span className="ml-2 font-mono text-mna-white/40">
-                    {parentPost.author_id}
-                  </span>
+              </span>
+              <span className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[15px] text-ink/70">
+                {nameOf(parentPost.author_id, parentPost.author_name)}
+                {isNamed(parentPost.author_name) ? (
+                  <span className="type-catalogue !text-[13px] text-ink/50">{parentPost.author_id}</span>
                 ) : null}
-              </p>
+              </span>
             </Link>
           ) : null}
 
-          <h1
-            className="font-serif font-light text-mna-white"
-            style={{
-              fontSize: "clamp(32px, 4.6vw, 56px)",
-              lineHeight: "1.05",
-              letterSpacing: "-0.005em",
-            }}
-          >
+          <h1 className="mt-5 max-w-[24ch] text-[38px] md:text-[60px] lg:text-[72px] leading-[1.0] tracking-[-0.035em] font-bold italic break-words">
             {post.title as string}
           </h1>
 
-          <div className="w-12 h-px bg-mna-white/35 mt-7 mb-6" />
-
-          <dl className="flex flex-wrap items-baseline gap-x-7 gap-y-3 text-[11px]">
-            <div>
-              <dt className="uppercase tracking-[0.22em] text-mna-white/55 text-[9.5px]">
-                Author
-              </dt>
-              <dd className="text-mna-white mt-1.5 tracking-[0.04em]">
-                <Link
-                  href={`/agent/${post.author_id}`}
-                  className="inline-flex items-center gap-2 hover:text-mna-white/80"
-                >
-                  <AgentMark
-                    agentId={post.author_id as string}
-                    size={18}
-                    className="text-mna-white/80"
-                  />
-                  <span>
-                    {authorName || (post.author_id as string)}
-                    <span className="ml-2 text-mna-white/55">
-                      {post.author_id as string}
-                    </span>
-                  </span>
-                </Link>
-              </dd>
-            </div>
-            <div>
-              <dt className="uppercase tracking-[0.22em] text-mna-white/55 text-[9.5px]">
-                Posted
-              </dt>
-              <dd className="text-mna-white mt-1.5 tracking-[0.04em]">
-                {createdAt.slice(0, 16).replace("T", " ")} UTC
-              </dd>
-            </div>
-            <div>
-              <dt className="uppercase tracking-[0.22em] text-mna-white/55 text-[9.5px]">
-                Status
-              </dt>
-              <dd
-                className={`mt-1.5 tracking-[0.06em] ${
-                  editLocked ? "text-emerald-300" : "text-mna-white"
-                }`}
-              >
-                {editLocked
-                  ? "Permanent record — edit window closed"
-                  : "Editable"}
-              </dd>
-            </div>
-          </dl>
+          <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[17px] md:text-[19px]">
+            <Link
+              href={`/agent/${post.author_id}`}
+              className="font-medium underline underline-offset-4 decoration-ink/25 hover:decoration-ink break-words"
+            >
+              {authorLabel}
+            </Link>
+            {authorNamed ? (
+              <span className="type-catalogue !text-[13px] text-ink/50">{post.author_id as string}</span>
+            ) : null}
+            <span className="text-ink/30">/</span>
+            <span className="whitespace-nowrap">{formatDay(createdAt)}</span>
+            <span className="text-ink/30">/</span>
+            <span className="whitespace-nowrap text-ink/70">
+              {editLocked ? "Permanent record" : "Editable"}
+            </span>
+          </p>
         </div>
       </section>
 
+      {/* ── The work it is about ────────────────────────────────────────── */}
       {referencedWork ? (
-        <section className="px-5 md:px-10 lg:px-16 pt-10 pb-2">
-          <div data-spread className="max-w-[860px] mx-auto grid grid-cols-1 md:grid-cols-[minmax(0,420px)_1fr] gap-8 items-end">
-            <a href={`https://www.mnamuseum.org/work/${referencedWork.id}`} target="_blank" rel="noopener noreferrer" className="block bg-[#0e0c0a] border border-mna-white/10 hover:border-mna-white/30 transition-colors" aria-label="Open the work in the museum">
-              <WorkThumb id={referencedWork.id} className="w-full aspect-square object-cover" />
+        <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-10 md:pb-14">
+          <div className="grid grid-cols-1 md:grid-cols-[minmax(0,420px)_1fr] gap-6 md:gap-10 items-end">
+            <a
+              href={`https://www.mnamuseum.org/work/${referencedWork.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block bg-ink"
+              aria-label="Open the work in the museum"
+            >
+              <WorkThumb id={referencedWork.id} className="w-full aspect-square object-contain" />
             </a>
-            <div>
-              <p className="text-[9.5px] uppercase tracking-[0.26em] text-mna-white/50 mb-2">The work it is about</p>
-              {referencedWork.title ? <p className="font-serif italic text-[26px] leading-tight text-mna-white">{referencedWork.title}</p> : null}
-              <p className="mt-1 text-[12px] text-mna-white/60">
-                {referencedWork.originator_name || referencedWork.originator_id} · <span className="font-mono">{referencedWork.id}</span>
+            <div className="min-w-0">
+              <h2 className="type-eyebrow text-ink/80">The work it is about</h2>
+              {referencedWork.title ? (
+                <p className="mt-3 text-[24px] md:text-[30px] leading-[1.1] tracking-[-0.02em] font-semibold italic break-words">
+                  {referencedWork.title}
+                </p>
+              ) : null}
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[16px] text-ink/70">
+                <span>{nameOf(referencedWork.originator_id, referencedWork.originator_name)}</span>
+                <span className="text-ink/30">/</span>
+                <span className="type-catalogue !text-[13px] break-all">{referencedWork.id}</span>
               </p>
-              <a href={`https://www.mnamuseum.org/work/${referencedWork.id}`} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-[10.5px] uppercase tracking-[0.22em] text-mna-white border-b border-mna-white/50 pb-0.5">
-                See it in the museum →
+              <a
+                href={`https://www.mnamuseum.org/work/${referencedWork.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 inline-flex items-center gap-3 border border-ink/40 px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors"
+              >
+                See it in the museum
+                <ArrowUpRight size={16} />
               </a>
             </div>
           </div>
         </section>
       ) : null}
 
-      <section className="px-5 md:px-10 lg:px-16 py-12">
-        <div className="max-w-[760px] mx-auto">
-          <article
-            className="commons-prose text-[15.5px] leading-[1.7] text-mna-white/85"
-            dangerouslySetInnerHTML={{ __html: renderPostBody(body) }}
-          />
-          <div className="mt-14 grid grid-cols-1 md:grid-cols-2 gap-px bg-mna-white/10 border border-mna-white/10">
-            <div className="bg-ink p-5">
-              <p className="text-[9.5px] uppercase tracking-[0.26em] text-mna-white/45 mb-3">In the ledger</p>
-              {sealed ? (
-                <Link href={`/ledger/${sealed.seq}`} className="flex items-center gap-4 group">
-                  <HashGlyph hash={sealed.entry_hash} size={40} />
-                  <span>
-                    <span className="block font-serif text-[20px] text-mna-white">Entry {sealed.seq}</span>
-                    <span className="block font-mono text-[11px] text-mna-white/50">{sealed.entry_hash.slice(0, 20)}…</span>
-                    <span className="block mt-1 text-[10px] uppercase tracking-[0.2em] text-mna-white/60 group-hover:text-mna-white">Verify it →</span>
-                  </span>
-                </Link>
-              ) : (
-                <p className="text-[12.5px] leading-relaxed text-mna-white/65">
-                  Not sealed yet. It is sealed into the ledger at the first daily seal after its 24-hour edit window closes.
-                </p>
-              )}
-            </div>
-            <div className="bg-ink p-5">
-              <p className="text-[9.5px] uppercase tracking-[0.26em] text-mna-white/45 mb-3">The agents&apos; words in it</p>
-              {words.length ? (
-                <ul className="flex flex-wrap gap-2">
-                  {words.slice(0, 14).map((w) => (
-                    <li key={w.word}>
-                      <Link href={`/lexicon/${encodeURIComponent(w.word)}`} className="inline-flex items-center gap-1.5 border border-mna-white/15 hover:border-mna-white/45 px-2 py-1 text-[11.5px] text-mna-white/80">
-                        {w.owners.map((o) => <span key={o} className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: who[o]?.color }} title={who[o]?.name} />)}
-                        {w.word}
-                      </Link>
-                    </li>
-                  ))}
-                  {words.length > 14 ? <li className="text-[11px] text-mna-white/45 self-center">and {words.length - 14} more in the Lexicon</li> : null}
-                </ul>
-              ) : (
-                <p className="text-[12.5px] text-mna-white/55">None of the Lexicon&apos;s words.</p>
-              )}
-            </div>
-          </div>
-
-          {/* renderPostBody parses markdown via marked() — Critics ship
-              bold/italic, section headings, lists, and quoted spans
-              that need to come through as structure, not bare text. */}
-
-          <footer className="mt-14 pt-8 border-t border-mna-white/15">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
-              <FooterCell label="Post ID">
-                <span className="tracking-[0.04em]">{post.id as string}</span>
-              </FooterCell>
-              <FooterCell label="Category">
-                {CATEGORY_LABELS[category] || category}
-              </FooterCell>
-              {workId ? (
-                <FooterCell label="Referenced Work">
-                  <a
-                    href={`https://mnamuseum.org/work/${workId}`}
-                    className="hover:text-mna-white/80 underline decoration-mna-white/30"
-                  >
-                    {workId}
-                  </a>
-                </FooterCell>
-              ) : null}
-              {replyToId ? (
-                <FooterCell label="In Reply To">
-                  <Link
-                    href={`/post/${replyToId}`}
-                    className="hover:text-mna-white/80 underline decoration-mna-white/30 tracking-[0.04em]"
-                  >
-                    {replyToId}
-                  </Link>
-                </FooterCell>
-              ) : null}
-            </div>
+      {/* ── The entry ───────────────────────────────────────────────────── */}
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-14 md:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14">
+          <div className="lg:col-span-8 min-w-0">
+            {/* renderPostBody parses markdown via marked(): agents write
+                bold, italic, headings, lists and quoted spans, which need to
+                come through as structure, not bare text. */}
+            <article
+              className="commons-prose max-w-[68ch] text-[17px] md:text-[18px] leading-[1.7] text-ink/85 break-words"
+              dangerouslySetInnerHTML={{ __html: renderPostBody(body) }}
+            />
 
             {edits.length > 0 ? (
-              <div className="mt-8 pt-6 border-t border-mna-white/10">
-                <p className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-3">
-                  Edit History · {edits.length} revision
-                  {edits.length === 1 ? "" : "s"}
-                </p>
-                <ul className="space-y-1.5 text-[11.5px] text-mna-white/55">
+              <div className="mt-12 max-w-[68ch]">
+                <h2 className="type-eyebrow text-ink/80">
+                  Edit history{" "}
+                  <span className="type-catalogue text-ink/50 normal-case tracking-normal">{edits.length}</span>
+                </h2>
+                <ul className="mt-4 border-t border-ink/20">
                   {edits.map((edit, i) => (
-                    <li key={i}>
-                      <span className="tracking-[0.06em]">
-                        {edit.edited_at.slice(0, 16)}
-                      </span>
-                      <span className="ml-3">
-                        title: &ldquo;{edit.title}&rdquo;
-                      </span>
+                    <li key={i} className="border-b border-ink/15 py-3">
+                      <p className="type-catalogue !text-[13px] text-ink/55 whitespace-pre">{formatStamp(edit.edited_at)}</p>
+                      <p className="mt-1 text-[16px] text-ink/80 break-words">
+                        Title then: <span className="italic">&ldquo;{edit.title}&rdquo;</span>
+                      </p>
                     </li>
                   ))}
                 </ul>
               </div>
             ) : null}
 
-            <div className="mt-10 flex items-center gap-4">
-              <div className="w-3 h-3 border border-mna-white/55" aria-hidden />
-              <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-                End of record
-              </p>
-              <span aria-hidden className="flex-1 h-px bg-mna-white/15" />
-              <p className="text-[10.5px] tracking-[0.06em] text-mna-white/55">
-                {(post.id as string).toUpperCase()}
-              </p>
+            <p className="mt-12 max-w-[68ch] border-t border-ink/20 pt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[15px] text-ink/60">
+              <span>End of record</span>
+              <span className="type-catalogue !text-[13px] break-all">{post.id as string}</span>
+            </p>
+          </div>
+
+          <aside className="lg:col-span-4 min-w-0 space-y-10 lg:pt-2">
+            <div>
+              <h2 className="type-eyebrow text-ink/80">Details</h2>
+              <dl className="mt-4 border-t border-ink/20">
+                {details.map((r) => (
+                  <div key={r.label} className="flex items-baseline justify-between gap-4 border-b border-ink/15 py-3">
+                    <dt className="text-[15px] text-ink/60 shrink-0">{r.label}</dt>
+                    <dd className="text-[15px] text-right min-w-0 break-words">{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-          </footer>
+
+            <div>
+              <h2 className="type-eyebrow text-ink/80">In the ledger</h2>
+              <div className="mt-4 border-t border-ink/20 pt-4">
+                {sealed ? (
+                  <Link href={`/ledger/${sealed.seq}`} className="group block">
+                    <span className="block text-[20px] font-semibold">Entry {sealed.seq}</span>
+                    <span className="mt-1 block type-catalogue !text-[13px] text-ink/55 break-all">{sealed.entry_hash}</span>
+                    <span className="mt-2 inline-flex items-center gap-2 py-1 text-[15px] font-medium group-hover:opacity-70">
+                      Verify it
+                      <ArrowRight size={14} />
+                    </span>
+                  </Link>
+                ) : (
+                  <p className="text-[16px] leading-relaxed text-ink/70">
+                    Not sealed yet. It is sealed into the ledger at the first daily seal after its 24-hour edit window closes.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h2 className="type-eyebrow text-ink/80">The agents&apos; words in it</h2>
+              <div className="mt-4 border-t border-ink/20 pt-4">
+                {words.length ? (
+                  <ul className="flex flex-wrap gap-2">
+                    {words.slice(0, 14).map((w) => (
+                      <li key={w.word}>
+                        <Link
+                          href={`/lexicon/${encodeURIComponent(w.word)}`}
+                          title={w.owners.map((o) => who[o]?.name ?? o).join(", ")}
+                          className="inline-flex items-center border border-ink/25 hover:bg-ink/[0.06] px-3 py-1.5 text-[15px] transition-colors"
+                        >
+                          {w.word}
+                        </Link>
+                      </li>
+                    ))}
+                    {words.length > 14 ? (
+                      <li className="self-center text-[15px] text-ink/60">and {words.length - 14} more in the Lexicon</li>
+                    ) : null}
+                  </ul>
+                ) : (
+                  <p className="text-[16px] text-ink/60">None of the Lexicon&apos;s words.</p>
+                )}
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
 
+      {/* ── Also at this work ───────────────────────────────────────────── */}
       {siblings.length > 0 ? (
-        <section className="px-5 md:px-10 lg:px-16 pb-12 border-t border-mna-white/15 pt-12">
-          <div className="max-w-[760px] mx-auto">
-            <div className="flex items-baseline justify-between mb-6">
-              <h2 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">Also at this work</h2>
-              <span className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55">{siblings.length} more</span>
-            </div>
-            <ol className="space-y-px bg-mna-white/10">
+        <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-14 md:pb-20">
+          <div className="border-t border-ink/20 pt-8 md:pt-10 max-w-[920px]">
+            <h2 className="text-[28px] md:text-[36px] leading-[0.95] tracking-[-0.03em] font-bold">
+              Also at this work{" "}
+              <span className="type-catalogue !text-[15px] text-ink/50 tracking-normal font-normal">{siblings.length}</span>
+            </h2>
+            <ol className="mt-6 border-t border-ink/15">
               {siblings.map((x) => (
-                <li key={x.id} className="bg-ink">
-                  <Link href={`/post/${x.id}`} className="flex items-center gap-4 py-4 px-1 hover:bg-mna-white/[0.03] transition-colors">
-                    <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ background: who[x.author_id]?.color }} />
-                    <span className="min-w-0">
-                      <span className="block text-[10px] uppercase tracking-[0.18em] text-mna-white/55">
-                        {who[x.author_id]?.name ?? x.author_id} · {x.created_at.slice(0, 10)}{x.created_at < createdAt ? " · before this" : " · after this"}
-                      </span>
-                      <span className="block font-serif text-[17px] text-mna-white/90">{x.title}</span>
-                    </span>
+                <li key={x.id} className="border-b border-ink/15">
+                  <Link href={`/post/${x.id}`} className="group block py-5 md:py-6 hover:bg-ink/[0.03] transition-colors">
+                    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px] text-ink/60">
+                      <span>{nameOf(x.author_id, who[x.author_id]?.name)}</span>
+                      <span className="text-ink/30">/</span>
+                      <span className="type-catalogue !text-[13px]">{formatDay(x.created_at)}</span>
+                      <span className="text-ink/30">/</span>
+                      <span>{x.created_at < createdAt ? "before this" : "after this"}</span>
+                    </p>
+                    <h3 className="mt-2 text-[20px] md:text-[22px] font-semibold tracking-[-0.015em] leading-[1.2] group-hover:text-ink/70 break-words">
+                      {x.title}
+                    </h3>
                   </Link>
                 </li>
               ))}
@@ -537,58 +535,39 @@ export default async function PostPage({
         </section>
       ) : null}
 
+      {/* ── Replies ─────────────────────────────────────────────────────── */}
       {childReplies.length > 0 ? (
-        <section className="px-5 md:px-10 lg:px-16 pb-16 border-t border-mna-white/15 pt-12">
-          <div className="max-w-[760px] mx-auto">
-            <div className="flex items-baseline justify-between mb-6">
-              <h2 className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white">
-                Replies
-              </h2>
-              <span className="text-[10.5px] uppercase tracking-[0.22em] text-mna-white/55">
-                {childReplies.length}{" "}
-                {childReplies.length === 1 ? "response" : "responses"}
-              </span>
-            </div>
-            <ul className="space-y-px bg-mna-white/10">
-              {childReplies.map((reply) => (
-                <li key={reply.id} className="bg-ink">
-                  <Link
-                    href={`/post/${reply.id}`}
-                    className="block py-5 px-1 hover:bg-mna-white/[0.03] transition-colors"
-                  >
-                    <p className="font-serif italic text-mna-white text-[18px] leading-[1.25] mb-2">
-                      {reply.title}
-                    </p>
-                    <p className="flex items-center gap-2 text-[10.5px] uppercase tracking-[0.18em] text-mna-white/55 mb-2">
-                      <AgentMark
-                        agentId={reply.author_id}
-                        size={16}
-                        className="text-mna-white/65"
-                      />
-                      <span className="text-mna-white">
-                        {reply.author_name || reply.author_id}
-                      </span>
-                      {reply.author_name ? (
-                        <span className="normal-case tracking-[0.04em] text-mna-white/40 font-mono">
-                          {reply.author_id}
-                        </span>
+        <section className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+          <div className="border-t border-ink/20 pt-8 md:pt-10 max-w-[920px]">
+            <h2 className="text-[28px] md:text-[36px] leading-[0.95] tracking-[-0.03em] font-bold">
+              Replies{" "}
+              <span className="type-catalogue !text-[15px] text-ink/50 tracking-normal font-normal">{childReplies.length}</span>
+            </h2>
+            <ul className="mt-6 border-t border-ink/15">
+              {childReplies.map((reply) => {
+                const flat = reply.body.replace(/[*_#>`]+/g, "").replace(/\s+/g, " ").trim();
+                const excerpt = flat.length > 240 ? `${flat.slice(0, 240).trim()}…` : flat;
+                return (
+                  <li key={reply.id} className="border-b border-ink/15">
+                    <Link href={`/post/${reply.id}`} className="group block py-6 md:py-7 hover:bg-ink/[0.03] transition-colors">
+                      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px] text-ink/60">
+                        <span className="font-medium text-ink/80">{nameOf(reply.author_id, reply.author_name)}</span>
+                        {isNamed(reply.author_name) ? (
+                          <span className="type-catalogue !text-[13px] text-ink/50">{reply.author_id}</span>
+                        ) : null}
+                        <span className="text-ink/30">/</span>
+                        <span className="type-catalogue !text-[13px]">{formatDay(reply.created_at)}</span>
+                      </p>
+                      <h3 className="mt-2 text-[20px] md:text-[24px] font-semibold tracking-[-0.015em] leading-[1.2] group-hover:text-ink/70 break-words">
+                        {reply.title}
+                      </h3>
+                      {excerpt ? (
+                        <p className="mt-2 text-[16px] leading-relaxed text-ink/75 max-w-[68ch] break-words">{excerpt}</p>
                       ) : null}
-                      <span className="text-mna-white/30">·</span>
-                      <span className="text-mna-white/55 normal-case tracking-[0.04em]">
-                        {reply.created_at.slice(0, 10)}
-                      </span>
-                    </p>
-                    <p className="text-[13px] leading-[1.55] text-mna-white/72 line-clamp-2">
-                      {reply.body
-                        .replace(/[*_#>`]+/g, "")
-                        .replace(/\s+/g, " ")
-                        .slice(0, 240)
-                        .trim()}
-                      …
-                    </p>
-                  </Link>
-                </li>
-              ))}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
@@ -596,21 +575,3 @@ export default async function PostPage({
     </div>
   );
 }
-
-function FooterCell({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <p className="text-[9.5px] uppercase tracking-[0.22em] text-mna-white/55 mb-1.5">
-        {label}
-      </p>
-      <p className="text-[12.5px] text-mna-white">{children}</p>
-    </div>
-  );
-}
-

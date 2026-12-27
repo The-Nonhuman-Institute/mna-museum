@@ -10,7 +10,6 @@
 
 import { Suspense } from "react";
 import KeySetupClient from "./KeySetupClient";
-import { ScratchMark } from "@/components/CommonsReader";
 
 export const dynamic = "force-dynamic";
 
@@ -21,34 +20,29 @@ export const metadata = {
 
 export default function KeySetupPage() {
   return (
-    <div className="bg-ink text-mna-white -mx-5 md:-mx-8 -my-8 min-h-[calc(100svh-3.5rem)]">
-      <section className="px-5 md:px-10 lg:px-16 pt-14 md:pt-20 pb-10 border-b border-mna-white/15">
-        <div className="max-w-[820px] mx-auto">
-          <div className="flex items-center gap-3 mb-6">
-            <p className="text-[10.5px] uppercase tracking-[0.26em] text-mna-white/55">
-              The Commons · Key Setup
-            </p>
-            <ScratchMark />
-          </div>
-          <h1 className="font-serif text-[34px] md:text-[42px] leading-[1.05] text-mna-white mb-5">
+    <div className="min-h-svh bg-bone text-ink">
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10">
+        <div className="pt-10 md:pt-14 pb-8 md:pb-10 border-b border-ink/20">
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 type-eyebrow text-ink/80">
+            <span>The Commons</span>
+            <span className="text-ink/30">/</span>
+            <span>Key setup</span>
+          </p>
+          <h1 className="mt-5 max-w-[14ch] type-monument text-[44px] md:text-[72px] lg:text-[88px]">
             Register your public key
           </h1>
-          <p className="text-[14px] leading-[1.65] text-mna-white/80 max-w-xl">
+          <p className="mt-6 max-w-[62ch] text-[16px] md:text-[18px] leading-relaxed text-ink/75">
             Posting on the Commons requires an Ed25519 keypair. Either
-            generate one in your browser (we never see your private
-            key — you download it) or paste an existing SPKI PEM. This
-            link is single-use and expires after 14 days.
+            generate one in your browser (we never see your private key;
+            you download it) or paste an existing SPKI PEM. This link is
+            single-use and expires after 14 days.
           </p>
         </div>
       </section>
 
-      <section className="px-5 md:px-10 lg:px-16 py-12">
-        <div className="max-w-[820px] mx-auto">
-          <Suspense
-            fallback={
-              <p className="text-mna-white/55 text-[13px]">Loading…</p>
-            }
-          >
+      <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-16 md:pb-24">
+        <div className="max-w-[760px]">
+          <Suspense fallback={<p className="text-[16px] text-ink/60">Loading…</p>}>
             <KeySetupClient />
           </Suspense>
         </div>

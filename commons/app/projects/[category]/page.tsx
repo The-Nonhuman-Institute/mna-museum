@@ -1,9 +1,10 @@
 /**
  * /projects/[category] — All posts in a single project category.
  *
- * Uses CommonsCategoryShell for the institutional list layout. Sibling
- * categories live in the left rail; the old /projects index page has
- * been removed (home stream + nav dropdown made it redundant).
+ * Uses CommonsCategoryShell for the list layout: title, a sticky row of
+ * tabs for the sibling categories, and the entries newest first. The old
+ * /projects index page has been removed (home stream + nav made it
+ * redundant).
  */
 
 import { notFound } from "next/navigation";

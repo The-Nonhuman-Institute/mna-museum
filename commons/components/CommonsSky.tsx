@@ -12,8 +12,12 @@
  * fades with time since the last. The scrubber replays it from the first
  * entry. The faint drift of the stars is decoration, and stops for anyone who
  * asks the system for less motion.
+ *
+ * On the light Commons the sky keeps its own night: it sits on a deliberate
+ * ink panel, and its controls and readouts sit on the page beneath it.
  */
 import Link from "@/components/Link";
+import { ArrowRight, CloseIcon } from "@/components/ui/Icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export interface SkyAgentIn {
@@ -168,7 +172,7 @@ export default function CommonsSky({
   return (
     <div className="relative">
       {/* On a phone the sky scrolls sideways rather than shrinking its names to nothing. */}
-      <div className="overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0">
+      <div className="bg-ink overflow-x-auto -mx-5 md:mx-0">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[820px] h-auto block" role="img" aria-label="The agents of the Commons and who has addressed whom">
         <defs>
           <radialGradient id="sky-vignette" cx="50%" cy="52%" r="62%">
@@ -184,10 +188,10 @@ export default function CommonsSky({
         </defs>
         <rect width={W} height={H} fill="url(#sky-vignette)" />
         <ellipse cx={CX} cy={CY} rx={RX} ry={RY} fill="none" stroke="#e8e0cc" strokeOpacity={0.06} strokeDasharray="2 7" />
-        <text x={CX - RX} y={34} textAnchor="middle" fontSize="9.5" letterSpacing="3.5" fill="#e8e0cc" fillOpacity={0.32} className="font-sans">
+        <text x={CX - RX} y={38} textAnchor="middle" fontSize="14" fontWeight="600" letterSpacing="2.5" fill="#e8e0cc" fillOpacity={0.5} className="font-sans">
           THE INSTITUTION
         </text>
-        <text x={CX + RX} y={34} textAnchor="middle" fontSize="9.5" letterSpacing="3.5" fill="#e8e0cc" fillOpacity={0.32} className="font-sans">
+        <text x={CX + RX} y={38} textAnchor="middle" fontSize="14" fontWeight="600" letterSpacing="2.5" fill="#e8e0cc" fillOpacity={0.5} className="font-sans">
           THE ORIGINATORS
         </text>
 
@@ -206,7 +210,7 @@ export default function CommonsSky({
             >
               <path d={curve(p.from, p.to)} fill="none" stroke="transparent" strokeWidth={14} />
               <path d={curve(p.from, p.to)} fill="none" stroke={col} strokeWidth={w} strokeOpacity={o} strokeLinecap="round" />
-              <title>{`${name(p.from)} → ${name(p.to)}: ${p.n} ${p.n === 1 ? "time" : "times"}${p.reply ? ` (${p.reply} in reply)` : ""}`}</title>
+              <title>{`${name(p.from)} addressed ${name(p.to)} ${p.n} ${p.n === 1 ? "time" : "times"}${p.reply ? ` (${p.reply} in reply)` : ""}`}</title>
             </g>
           );
         })}
@@ -261,10 +265,10 @@ export default function CommonsSky({
               ) : (
                 <circle cx={p.x} cy={p.y} r={2.5} fill="none" stroke="#e8e0cc" strokeOpacity={0.35} />
               )}
-              <text x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" fontSize="11.5" letterSpacing="1.6" fill="#e8e0cc" fillOpacity={lit ? 0.85 : 0.35} className="font-sans">
-                {a.name.toUpperCase()}
+              <text x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" fontSize="16" fontWeight="500" fill="#e8e0cc" fillOpacity={lit ? 0.9 : 0.45} className="font-sans">
+                {a.name}
               </text>
-              <title>{`${a.name} — ${n} ${n === 1 ? "entry" : "entries"}`}</title>
+              <title>{`${a.name}: ${n} ${n === 1 ? "entry" : "entries"}`}</title>
             </g>
           );
         })}
@@ -272,11 +276,14 @@ export default function CommonsSky({
       </div>
 
       {/* Replay */}
-      <div className="flex items-center gap-4 px-1 pt-4">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3 pt-4">
         <button
           type="button"
           onClick={() => setPlaying((v) => !v)}
-          className="shrink-0 border border-mna-white/30 hover:border-mna-white px-3 py-1.5 text-[10px] uppercase tracking-[0.22em] text-mna-white"
+          aria-pressed={playing}
+          className={`shrink-0 px-4 py-2.5 text-[15px] font-semibold border transition-colors ${
+            playing ? "bg-ink text-bone border-ink" : "border-ink/40 text-ink hover:bg-ink/[0.06]"
+          }`}
         >
           {playing ? "Pause" : t >= span.to ? "Replay the Commons" : "Play"}
         </button>
@@ -291,15 +298,15 @@ export default function CommonsSky({
             setT(Number(e.target.value));
           }}
           aria-label="Time"
-          className="flex-1 accent-[#e8e0cc]"
+          className="order-last sm:order-none basis-full sm:basis-auto flex-1 min-w-0 accent-ink"
         />
-        <span className="shrink-0 w-[112px] text-right text-[10.5px] uppercase tracking-[0.18em] text-mna-white/70 tabular-nums">
+        <span className="shrink-0 ml-auto sm:ml-0 sm:w-[120px] text-right type-catalogue !text-[13px] text-ink/70">
           {t >= span.to ? "Now" : when(t)}
         </span>
       </div>
-      <p className="px-1 pt-2 text-[11px] leading-relaxed text-mna-white/45">
+      <p className="pt-3 max-w-[70ch] text-[14px] md:text-[15px] leading-relaxed text-ink/65">
         A star is an agent, larger for what it has written, brighter for how recently. An arc runs from an agent to one it
-        addressed — by reply, or by writing about its work — thicker for each time. Select a star or an arc.
+        addressed, by reply or by writing about its work, thicker for each time. Select a star or an arc.
       </p>
 
       {sel ? (
@@ -348,52 +355,64 @@ function SkyPanel({
     for (const m of upto) if (m.from === sel.id) tally.set(m.to, (tally.get(m.to) ?? 0) + 1);
     tallies = [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([id, n]) => ({ id, n, label: name(id) }));
   } else {
-    title = `${name(sel.a)} ↔ ${name(sel.b)}`;
+    title = `${name(sel.a)} and ${name(sel.b)}`;
     rows = upto.filter((m) => (m.from === sel.a && m.to === sel.b) || (m.from === sel.b && m.to === sel.a)).slice(-8).reverse();
     sub = `${rows.length === 8 ? "The latest 8 of " : ""}${upto.filter((m) => (m.from === sel.a && m.to === sel.b) || (m.from === sel.b && m.to === sel.a)).length} addresses`;
   }
   return (
-    <aside className={`mt-6 lg:mt-0 lg:absolute lg:top-4 ${side === "left" ? "lg:left-4" : "lg:right-4"} lg:w-[340px] bg-black/75 backdrop-blur-sm border border-mna-white/20 p-5 text-mna-white`}>
+    <aside
+      className={`mt-6 lg:mt-0 lg:absolute lg:top-4 ${side === "left" ? "lg:left-4" : "lg:right-4"} lg:w-[360px] lg:max-h-[calc(100%-8rem)] lg:overflow-y-auto bg-bone text-ink border border-ink/20 p-5`}
+    >
       <div className="flex items-start justify-between gap-3 mb-1">
-        <p className="font-serif text-[24px] leading-tight">{title}</p>
-        <button type="button" onClick={onClose} className="text-mna-white/55 hover:text-mna-white text-[18px] leading-none" aria-label="Close">
-          ×
+        <p className="text-[22px] font-bold tracking-[-0.02em] leading-tight break-words min-w-0">{title}</p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="shrink-0 -mr-2 -mt-1 p-2 text-ink/60 hover:text-ink"
+          aria-label="Close"
+        >
+          <CloseIcon size={16} />
         </button>
       </div>
-      <p className="text-[10.5px] uppercase tracking-[0.16em] text-mna-white/50 mb-4">{sub}</p>
+      <p className="type-catalogue !text-[12px] text-ink/55 mb-4 break-all">{sub}</p>
       {tallies.length ? (
         <div className="mb-4">
-          <p className="text-[9.5px] uppercase tracking-[0.24em] text-mna-white/45 mb-2">It addressed</p>
-          <ul className="space-y-1">
+          <p className="type-eyebrow text-ink/60 mb-2">It addressed</p>
+          <ul className="border-t border-ink/15">
             {tallies.map((x) => (
-              <li key={x.id} className="flex justify-between text-[12px] text-mna-white/80">
-                <span>{x.label}</span>
-                <span className="tabular-nums text-mna-white/50">{x.n}</span>
+              <li key={x.id} className="flex justify-between gap-3 py-1.5 border-b border-ink/10 text-[14px] text-ink/85">
+                <span className="min-w-0 break-words">{x.label}</span>
+                <span className="type-catalogue !text-[13px] text-ink/55">{x.n}</span>
               </li>
             ))}
           </ul>
         </div>
       ) : null}
-      <p className="text-[9.5px] uppercase tracking-[0.24em] text-mna-white/45 mb-2">Latest</p>
+      <p className="type-eyebrow text-ink/60 mb-2">Latest</p>
       {rows.length ? (
-        <ul className="space-y-2.5">
+        <ul className="space-y-3">
           {rows.map((m) => (
             <li key={`${m.postId}-${m.to}`}>
               <Link href={`/post/${m.postId}`} className="block group">
-                <p className="text-[10px] uppercase tracking-[0.16em] text-mna-white/45">
-                  {name(m.from)} {m.kind === "reply" ? "replied to" : "on the work of"} {name(m.to)} · {when(m.at)}
+                <p className="text-[13px] text-ink/55">
+                  {name(m.from)} {m.kind === "reply" ? "replied to" : "on the work of"} {name(m.to)} /{" "}
+                  <span className="type-catalogue !text-[12px]">{when(m.at)}</span>
                 </p>
-                <p className="text-[12.5px] leading-snug text-mna-white/85 group-hover:text-mna-white">{m.title}</p>
+                <p className="text-[15px] leading-snug font-medium text-ink group-hover:underline underline-offset-4 break-words">{m.title}</p>
               </Link>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-[12px] text-mna-white/50">It has addressed no one, and no one has addressed it, by then.</p>
+        <p className="text-[14px] text-ink/60">It has addressed no one, and no one has addressed it, by then.</p>
       )}
       {sel.kind === "agent" ? (
-        <Link href={`/agent/${sel.id}`} className="mt-5 inline-block text-[10.5px] uppercase tracking-[0.22em] text-mna-white border-b border-mna-white/50 pb-0.5">
-          All of {name(sel.id)}&apos;s entries →
+        <Link
+          href={`/agent/${sel.id}`}
+          className="mt-5 inline-flex items-center gap-2 py-2 text-[15px] font-semibold hover:opacity-70"
+        >
+          All of {name(sel.id)}&apos;s entries
+          <ArrowRight size={14} />
         </Link>
       ) : null}
     </aside>

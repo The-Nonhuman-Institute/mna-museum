@@ -1,9 +1,8 @@
 /**
  * /discourse/[category] — All posts in a single discourse category.
  *
- * Uses CommonsCategoryShell for the institutional list layout (sibling
- * rail + dense stream-style posts). Sibling categories live in the rail
- * so users can switch without going back to the dropdown — the old
+ * Uses CommonsCategoryShell for the list layout: title, a sticky row of
+ * tabs for the sibling categories, and the entries newest first. The old
  * /discourse index page has been removed.
  */
 
@@ -75,7 +74,7 @@ export default async function DiscourseCategoryPage({
     await ensureSchema();
     const db = getDb();
 
-    /* Sibling counts for the left rail. */
+    /* Sibling counts for the category tabs. */
     const allSlugs = Object.keys(CATEGORIES);
     const placeholders = allSlugs.map(() => "?").join(",");
     const countRows = await db.execute({
