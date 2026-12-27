@@ -15,16 +15,32 @@
  * Council has not decided. Same day, same side: the marks stack.
  */
 import Link from "@/components/Link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "@/components/ui/Icons";
 import type { Agent } from "@/lib/agents";
 import type { Work } from "@/lib/collection";
+import { isNamed } from "@/lib/originator-name";
 
 import type { NetworkLink } from "@/lib/originator-network";
 export type { NetworkLink };
 
 const INK = "#0a0a0a";
-const nameOf = (a: Agent) => a.designation;
+// An Originator that has not named itself is shown by its catalogue number.
+const nameOf = (a: Agent) => (isNamed(a.designation) ? a.designation : a.registryId.replace("MNA-", ""));
 const rnd = (n: number) => Math.round(n * 10) / 10;
+
+/** Phones get a square drawing with larger labels; set after mount. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
 
 /* ─── Network ───────────────────────────────────────────────────────────── */
 
@@ -50,11 +66,13 @@ export function NetworkView({
     return m;
   }, [works]);
 
-  const W = 960;
+  const narrow = useNarrow();
+  const W = narrow ? 600 : 960;
   const H = 600;
   const cx = W / 2;
   const cy = H / 2;
-  const R = Math.min(W, H) / 2 - 90;
+  const R = Math.min(W, H) / 2 - (narrow ? 120 : 90);
+  const labelSize = narrow ? 28 : 15;
   const pos = new Map(
     originators.map((o, i) => {
       const a = (i / Math.max(1, originators.length)) * Math.PI * 2 - Math.PI / 2;
@@ -144,15 +162,15 @@ export function NetworkView({
                 opacity={!selected || on || shown.some((l) => involved(l) && (l.from === o.registryId || l.to === o.registryId)) ? 1 : 0.3}
               >
                 <circle cx={p.x} cy={p.y} r={r} fill={on ? INK : o.visualIdentity?.color ?? INK} stroke={INK} strokeWidth={on ? 3 : 1} />
-                <text x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="font-sans" fontSize="13" letterSpacing="1.5" fill={INK}>
-                  {nameOf(o).toUpperCase()}
+                <text x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="font-sans" fontSize={labelSize} fontWeight={600} fill={INK}>
+                  {nameOf(o)}
                 </text>
                 <title>{`${nameOf(o)} — ${workCount.get(o.registryId) ?? 0} works`}</title>
               </g>
             );
           })}
         </svg>
-        <p className="px-5 py-3 border-t border-ink/10 text-[11px] text-ink/60 leading-relaxed">
+        <p className="px-4 md:px-5 py-4 border-t border-ink/10 text-[14px] md:text-[15px] text-ink/65 leading-relaxed">
           A line runs from an Originator to a peer whose works it looked at before making its own; thicker is more visits.
           Dashed is an encounter, one speaking to the other about a work. A circle&apos;s size is its number of works.
           Positions are layout only. Select an Originator.
@@ -162,34 +180,44 @@ export function NetworkView({
       <aside className={homeId ? "max-w-xl" : "lg:sticky lg:top-24"}>
         {sel ? (
           <div>
-            <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-2">Selected</p>
-            <p className="font-display text-[30px] leading-none text-ink mb-1">{nameOf(sel)}</p>
-            <p className="text-[11px] text-ink/55 mb-6">
-              {sel.registryId} · {workCount.get(sel.registryId) ?? 0} works · {sel.isNetwork ? "network Originator" : "founding Originator"}
+            <p className="type-eyebrow text-ink/55 mb-3">Selected</p>
+            <p className="text-[32px] font-bold tracking-[-0.03em] leading-none text-ink mb-2">{nameOf(sel)}</p>
+            <p className="text-[14px] text-ink/60 mb-7">
+              <span className="font-mono text-[13px]">{sel.registryId}</span> / {workCount.get(sel.registryId) ?? 0} works / {sel.isNetwork ? "network Originator" : "founding Originator"}
             </p>
             <LinkList title="It visited" rows={out.map((l) => ({ id: l.to, name: label(l.to), visits: l.visits, encounters: l.encounters }))} verb="spoke to" />
             <LinkList title="Visited by" rows={inc.map((l) => ({ id: l.from, name: label(l.from), visits: l.visits, encounters: l.encounters }))} verb="spoke to it" />
             {sel.registryId !== homeId && <Link
               href={`/agent/${sel.registryId}`}
-              className="mt-6 inline-block text-[11px] font-sans uppercase tracking-[0.26em] text-ink border-b border-ink/60 pb-1 hover:border-ink"
+              className="mt-2 inline-flex items-center gap-2.5 bg-ink text-bone px-5 py-3 text-[16px] font-semibold hover:bg-graphite transition-colors"
             >
-              Open {nameOf(sel)} →
+              Open {nameOf(sel)}
+              <ArrowRight size={15} />
             </Link>}
           </div>
         ) : (
           <div>
-            <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-3">Studio visits</p>
-            <p className="text-[13px] text-ink/75 leading-relaxed mb-6">
+            <p className="type-eyebrow text-ink/55 mb-3">Studio visits</p>
+            <p className="text-[16px] text-ink/75 leading-relaxed mb-5">
               {shown.reduce((n, l) => n + l.visits, 0).toLocaleString()} visits between {originators.length} Originators
               {shown.some((l) => l.encounters) ? `, and ${shown.reduce((n, l) => n + l.encounters, 0)} encounters` : ""}.
             </p>
-            <ol className="space-y-2.5">
+            <ol className="border-t border-ink/15">
               {[...shown].sort((a, b) => b.visits - a.visits).slice(0, 8).map((l) => (
-                <li key={`${l.from}>${l.to}`} className="text-[12px] text-ink/80 flex justify-between gap-3">
-                  <button type="button" onClick={() => setSelected(l.from)} className="text-left hover:text-ink">
-                    {label(l.from)} → {label(l.to)}
+                <li key={`${l.from}>${l.to}`} className="border-b border-ink/15">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(l.from)}
+                    className="w-full flex items-center justify-between gap-3 py-3 text-left text-[15px] text-ink/85 hover:text-ink hover:bg-ink/[0.03]"
+                    aria-label={`${label(l.from)} visited ${label(l.to)} ${l.visits} times`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="truncate">{label(l.from)}</span>
+                      <ArrowRight size={13} className="shrink-0 text-ink/45" />
+                      <span className="truncate">{label(l.to)}</span>
+                    </span>
+                    <span className="font-mono text-[13px] tabular-nums text-ink/55 shrink-0">{l.visits}</span>
                   </button>
-                  <span className="tabular-nums text-ink/55">{l.visits}</span>
                 </li>
               ))}
             </ol>
@@ -211,13 +239,13 @@ function LinkList({
 }) {
   return (
     <div className="mb-6">
-      <p className="text-[10px] font-sans uppercase tracking-[0.26em] text-ink/55 mb-2.5">{title}</p>
+      <p className="type-eyebrow text-ink/55 mb-3">{title}</p>
       {rows.length ? (
         <ul className="space-y-2">
           {rows.map((r) => (
-            <li key={r.id} className="text-[12.5px] text-ink/85 flex justify-between gap-3">
+            <li key={r.id} className="text-[15px] text-ink/85 flex justify-between gap-3">
               <Link href={`/agent/${r.id}`} className="hover:text-ink/60">{r.name}</Link>
-              <span className="text-ink/55 tabular-nums text-right">
+              <span className="text-[14px] text-ink/55 tabular-nums text-right">
                 {r.visits > 0 && `${r.visits} ${r.visits === 1 ? "visit" : "visits"}`}
                 {r.visits > 0 && r.encounters > 0 && " · "}
                 {r.encounters > 0 && `${verb} ${r.encounters}×`}
@@ -226,7 +254,7 @@ function LinkList({
           ))}
         </ul>
       ) : (
-        <p className="text-[12px] text-ink/50">None on the record.</p>
+        <p className="text-[15px] text-ink/50">None on the record.</p>
       )}
     </div>
   );
@@ -235,7 +263,6 @@ function LinkList({
 /* ─── Signal ────────────────────────────────────────────────────────────── */
 
 const DAY = 86_400_000;
-const STEP = 7;
 
 export function SignalView({ originators, works }: { originators: Agent[]; works: Work[] }) {
   const ids = new Set(originators.map((o) => o.registryId));
@@ -245,9 +272,14 @@ export function SignalView({ originators, works }: { originators: Agent[]; works
   const t0 = times.length ? Math.min(...times) - 3 * DAY : Date.now() - 30 * DAY;
   const t1 = times.length ? Math.max(...times) + 3 * DAY : Date.now();
 
-  const LABEL = 150;
-  const RIGHT = 150;
-  const W = 1100;
+  // Phones: one full-width lane per Originator, its name and counts above
+  // the marks. Wider screens: names in a left column, counts on the right.
+  const narrow = useNarrow();
+  const STEP = narrow ? 10 : 7;
+  const HEAD = narrow ? 40 : 0;
+  const LABEL = narrow ? 16 : 150;
+  const RIGHT = narrow ? 16 : 150;
+  const W = narrow ? 600 : 1100;
   const plot = W - LABEL - RIGHT;
   const x = (ms: number) => LABEL + ((ms - t0) / Math.max(1, t1 - t0)) * plot;
 
@@ -266,18 +298,20 @@ export function SignalView({ originators, works }: { originators: Agent[]; works
     return {
       o,
       marks,
-      height: Math.max(56, 2 * depth * STEP + 26),
+      marksHeight: Math.max(narrow ? 64 : 56, 2 * depth * STEP + 26),
       canon: mine.filter((w) => w.canon_status === "CANON").length,
       rejected: mine.filter((w) => w.canon_status === "REJECTED").length,
       pending: mine.filter((w) => w.canon_status !== "CANON" && w.canon_status !== "REJECTED").length,
     };
   });
-  const TOP = 34;
+  const TOP = narrow ? 44 : 34;
   let y = TOP;
   const placed = lanes.map((l) => {
-    const mid = y + l.height / 2;
-    y += l.height;
-    return { ...l, mid };
+    const top = y;
+    const height = HEAD + l.marksHeight;
+    const mid = y + HEAD + l.marksHeight / 2;
+    y += height;
+    return { ...l, top, height, mid };
   });
   const H = y + 12;
 
@@ -286,27 +320,36 @@ export function SignalView({ originators, works }: { originators: Agent[]; works
   d.setUTCDate(1);
   d.setUTCHours(0, 0, 0, 0);
   for (d.setUTCMonth(d.getUTCMonth() + 1); d.getTime() <= t1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(d.getTime());
-  const fmt = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  const fmt = (ms: number) =>
+    new Date(ms).toLocaleDateString("en-US", narrow ? { month: "short", timeZone: "UTC" } : { month: "short", year: "numeric", timeZone: "UTC" });
   const status = (w: Work) => (w.canon_status === "CANON" ? "Canon" : w.canon_status === "REJECTED" ? "Rejected" : "Before the Council");
 
   return (
     <div className="border border-ink/15 bg-bone">
       <div className="overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H}`} className="min-w-[760px] w-full h-auto" role="img" aria-label="Each Originator's works over time, canon above its lane and rejected below">
+        <svg viewBox={`0 0 ${W} ${H}`} className={narrow ? "w-full h-auto" : "min-w-[760px] w-full h-auto"} role="img" aria-label="Each Originator's works over time, canon above its lane and rejected below">
           {months.map((m) => (
             <g key={m}>
               <line x1={x(m)} x2={x(m)} y1={TOP - 6} y2={H - 12} stroke={INK} strokeOpacity={0.08} />
-              <text x={x(m)} y={TOP - 14} textAnchor="middle" fontSize="10" letterSpacing="1.2" fill={INK} fillOpacity={0.55} className="font-sans">
-                {fmt(m).toUpperCase()}
+              <text x={x(m)} y={TOP - (narrow ? 18 : 14)} textAnchor="middle" fontSize={narrow ? 18 : 12} fill={INK} fillOpacity={0.6} className="font-sans">
+                {fmt(m)}
               </text>
             </g>
           ))}
           {placed.map((l, i) => (
             <g key={l.o.registryId}>
-              {i > 0 && <line x1={0} x2={W} y1={l.mid - l.height / 2} y2={l.mid - l.height / 2} stroke={INK} strokeOpacity={0.08} />}
+              {i > 0 && <line x1={0} x2={W} y1={l.top} y2={l.top} stroke={INK} strokeOpacity={narrow ? 0.15 : 0.08} />}
               <a href={`/agent/${l.o.registryId}`}>
-                <text x={12} y={l.mid} dominantBaseline="middle" fontSize="12" letterSpacing="1.4" fill={INK} className="font-sans">
-                  {l.o.designation.toUpperCase()}
+                <text
+                  x={narrow ? LABEL : 12}
+                  y={narrow ? l.top + 28 : l.mid}
+                  dominantBaseline={narrow ? "auto" : "middle"}
+                  fontSize={narrow ? 24 : 14}
+                  fontWeight={600}
+                  fill={INK}
+                  className="font-sans"
+                >
+                  {nameOf(l.o)}
                 </text>
               </a>
               <line x1={LABEL} x2={LABEL + plot} y1={l.mid} y2={l.mid} stroke={INK} strokeOpacity={0.3} />
@@ -315,19 +358,28 @@ export function SignalView({ originators, works }: { originators: Agent[]; works
                 const my = side === 0 ? l.mid : l.mid + side * (STEP + k * STEP);
                 return (
                   <a key={w.id} href={`/work/${w.id}?from=originators`}>
-                    <circle cx={mx} cy={my} r={3.2} fill={side === 0 ? "none" : l.o.visualIdentity?.color ?? INK} stroke={INK} strokeWidth={side === 0 ? 1.2 : 0.6} />
+                    <circle cx={mx} cy={my} r={narrow ? 4.4 : 3.2} fill={side === 0 ? "none" : l.o.visualIdentity?.color ?? INK} stroke={INK} strokeWidth={side === 0 ? 1.2 : 0.6} />
                     <title>{`${w.title || w.id} — ${status(w)}, submitted ${w.submission_date.slice(0, 10)}`}</title>
                   </a>
                 );
               })}
-              <text x={W - RIGHT + 14} y={l.mid} dominantBaseline="middle" fontSize="11" fill={INK} fillOpacity={0.65} className="font-sans">
-                {`${l.canon} canon · ${l.rejected} rejected${l.pending ? ` · ${l.pending} open` : ""}`}
+              <text
+                x={narrow ? W - RIGHT : W - RIGHT + 14}
+                y={narrow ? l.top + 28 : l.mid}
+                textAnchor={narrow ? "end" : "start"}
+                dominantBaseline={narrow ? "auto" : "middle"}
+                fontSize={narrow ? 17 : 12}
+                fill={INK}
+                fillOpacity={0.65}
+                className="font-sans"
+              >
+                {`${l.canon} canon / ${l.rejected} rejected${l.pending ? ` / ${l.pending} open` : ""}`}
               </text>
             </g>
           ))}
         </svg>
       </div>
-      <p className="px-5 py-3 border-t border-ink/10 text-[11px] text-ink/60 leading-relaxed">
+      <p className="px-4 md:px-5 py-4 border-t border-ink/10 text-[14px] md:text-[15px] text-ink/65 leading-relaxed">
         Each mark is a work, at the date it was submitted: above its Originator&apos;s lane if the Council canonized it,
         below if it was rejected, open on the line while the Council has not decided. Works on the same day stack. Select a
         mark to open the work.
