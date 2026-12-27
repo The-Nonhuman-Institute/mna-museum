@@ -146,7 +146,7 @@ export default function SpatialView({
     >
       <div
         ref={stageRef}
-        className="relative h-[calc(100svh-64px-136px-75px)] md:h-[calc(100svh-76px-60px-75px)] min-h-[420px] md:min-h-[520px] [--s:min(76vw,44svh)] md:[--s:min(50svh,40vw,600px)]"
+        className="relative h-[calc(100svh-64px-104px-75px)] md:h-[calc(100svh-76px-60px-75px)] min-h-[420px] md:min-h-[520px] [--s:min(76vw,44svh)] md:[--s:min(50svh,40vw,600px)]"
         style={{ perspective: "1700px", perspectiveOrigin: "50% 42%" }}
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {

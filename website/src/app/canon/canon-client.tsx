@@ -64,7 +64,7 @@ function StatCell({
 }) {
   return (
     <div className="min-w-0">
-      <p className="font-display text-3xl md:text-[2.25rem] text-ink mb-2 leading-none whitespace-nowrap">
+      <p className="font-display text-[26px] md:text-[2.25rem] text-ink mb-2 leading-[1.05] md:whitespace-nowrap">
         {number}
       </p>
       <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/60 mb-1.5">
@@ -133,7 +133,7 @@ function CanonTimeline({ canon }: { canon: Work[] }) {
           href="/canon"
           className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/60 hover:text-ink transition-colors"
         >
-          View Full Timeline →
+          View full timeline<ArrowRight size={12} className="inline-block ml-1.5 -mt-px" />
         </Link>
       </div>
       <div className="relative">
@@ -236,7 +236,7 @@ function StatusDistribution({ counts }: { counts: Counts }) {
           href="/archive"
           className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/60 hover:text-ink transition-colors"
         >
-          View All Status →
+          View all status<ArrowRight size={12} className="inline-block ml-1.5 -mt-px" />
         </Link>
       </div>
       <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-center sm:gap-10">
@@ -345,7 +345,7 @@ function RejectedBand({ rejected, fromQs }: { rejected: Work[]; fromQs?: string 
               href="/archive?status=REJECTED"
               className="inline-block text-[10px] font-sans uppercase tracking-[0.22em] text-bone border-b border-bone/40 pb-0.5 hover:border-bone transition-colors"
             >
-              View Rejected Works →
+              View rejected works<ArrowRight size={12} className="inline-block ml-1.5 -mt-px" />
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -388,7 +388,7 @@ function RejectedBand({ rejected, fromQs }: { rejected: Work[]; fromQs?: string 
                   </div>
                   {reasonCount > 0 && (
                     <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-bone/75">
-                      {reasonCount} reason{reasonCount !== 1 ? "s" : ""} →
+                      {reasonCount} reason{reasonCount !== 1 ? "s" : ""}<ArrowRight size={12} className="inline-block ml-1.5 -mt-px" />
                     </p>
                   )}
                 </Link>
@@ -701,8 +701,8 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
 
       {/* ── Toolbar: search, filters, view ──────────────────────────────── */}
       <section className="bg-bone sticky top-[64px] md:top-[76px] z-30">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-10 border-b border-ink/20 flex flex-wrap items-stretch gap-x-6">
-          <label className="flex items-center gap-3 py-3 flex-1 min-w-[220px] max-w-[360px] md:border-r md:border-ink/15 md:pr-6">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 border-b border-ink/20 flex flex-wrap items-stretch gap-x-3 md:gap-x-6">
+          <label className="flex items-center gap-3 py-2 md:py-3 flex-1 min-w-0 md:min-w-[220px] md:max-w-[360px] md:border-r md:border-ink/15 md:pr-6">
             <SearchIcon size={18} className="text-ink/70 shrink-0" />
             <span className="sr-only">Search works</span>
             <input
@@ -717,7 +717,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
             type="button"
             onClick={() => setShowFilters((v) => !v)}
             aria-expanded={showFilters}
-            className={`flex items-center gap-2.5 px-4 my-2 text-[16px] font-medium transition-colors ${
+            className={`flex items-center gap-2.5 px-3.5 md:px-4 my-2 text-[16px] font-medium transition-colors ${
               showFilters ? "bg-ink text-bone" : "text-ink hover:bg-ink/[0.06]"
             }`}
           >
@@ -727,7 +727,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
               <span className="type-catalogue !text-[12px] opacity-80">({activeFilterCount})</span>
             ) : null}
           </button>
-          <div role="tablist" aria-label="View" className="flex items-stretch gap-1 my-2 ml-auto">
+          <div role="tablist" aria-label="View" className="basis-full md:basis-auto grid grid-cols-4 md:flex items-stretch gap-1 pb-2 md:py-2 md:ml-auto">
             {(
               [
                 ["gallery", "Gallery"],
@@ -742,7 +742,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => updateMode(m)}
-                className={`px-4 text-[16px] font-medium transition-colors ${
+                className={`px-2 md:px-4 py-2.5 md:py-0 text-[15px] md:text-[16px] font-medium transition-colors ${
                   mode === m ? "bg-ink text-bone" : "text-ink/75 hover:text-ink hover:bg-ink/[0.06]"
                 }`}
               >
@@ -831,7 +831,7 @@ function CanonContent({ canon, rejected, counts }: CanonClientProps) {
       {mode === "grid" ? (
         <section className="bg-bone border-b border-ink/15">
           <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-6 flex flex-wrap items-center justify-between gap-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 flex-1">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-7 flex-1 min-w-0 basis-full md:basis-auto">
               <StatCell number={counts.canon.toLocaleString()} label="Canonized Works" sub="Across all phases" />
               <StatCell number={counts.originators.toLocaleString()} label="Originators" sub="Contributing to the canon" />
               <StatCell number="Phase I" label="Current Phase" sub="First Expressions" />
@@ -1003,7 +1003,7 @@ function Pagination({
   if (pages > 1) add(pages);
 
   return (
-    <div className="flex items-center gap-3 text-[12px] font-sans tabular-nums">
+    <div className="flex items-center gap-1 text-[12px] font-sans tabular-nums">
       {visible.map((v, i) =>
         v === "ellipsis" ? (
           <span key={`e-${i}`} className="text-ink/30">
@@ -1016,8 +1016,8 @@ function Pagination({
             onClick={() => onChange(v)}
             className={
               v === current
-                ? "text-ink underline underline-offset-[6px]"
-                : "text-ink/40 hover:text-ink transition-colors"
+                ? "px-2 py-1.5 text-ink underline underline-offset-[6px]"
+                : "px-2 py-1.5 text-ink/40 hover:text-ink transition-colors"
             }
           >
             {v}
@@ -1028,10 +1028,10 @@ function Pagination({
         type="button"
         onClick={() => current < pages && onChange(current + 1)}
         disabled={current >= pages}
-        className="text-ink/40 hover:text-ink transition-colors ml-1.5 disabled:opacity-30 disabled:hover:text-ink/40"
+        className="p-2 text-ink/40 hover:text-ink transition-colors disabled:opacity-30 disabled:hover:text-ink/40"
         aria-label="Next page"
       >
-        →
+        <ArrowRight size={14} />
       </button>
     </div>
   );
@@ -1201,6 +1201,88 @@ function SignalView({
   useEffect(() => {
     panRef.current = pan;
   }, [pan]);
+  const zoomRef = useRef(zoom);
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+
+  // Touch: one finger pans, two fingers pinch-zoom around their midpoint.
+  // A tap that doesn't move still reaches the work's link.
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    let mode: "none" | "pan" | "pinch" = "none";
+    let movedFar = false;
+    let sx = 0, sy = 0, spx = 0, spy = 0;
+    let sDist = 1, sZoom = 1, cx = 0, cy = 0;
+
+    const local = (t: Touch) => {
+      const r = viewport.getBoundingClientRect();
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    };
+    function startPan(t: Touch) {
+      mode = "pan";
+      const p = local(t);
+      sx = p.x; sy = p.y;
+      spx = panRef.current.x; spy = panRef.current.y;
+    }
+    function startPinch(a: Touch, b: Touch) {
+      mode = "pinch";
+      const pa = local(a), pb = local(b);
+      sDist = Math.hypot(pa.x - pb.x, pa.y - pb.y) || 1;
+      sZoom = zoomRef.current;
+      const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2;
+      // Canvas point under the fingers' midpoint stays under it.
+      cx = (mx - panRef.current.x) / sZoom;
+      cy = (my - panRef.current.y) / sZoom;
+    }
+    function onStart(e: TouchEvent) {
+      if (e.touches.length === 1) { movedFar = false; startPan(e.touches[0]); }
+      else if (e.touches.length >= 2) { movedFar = true; startPinch(e.touches[0], e.touches[1]); }
+    }
+    function onMove(e: TouchEvent) {
+      if (mode === "none") return;
+      e.preventDefault();
+      if (mode === "pan" && e.touches.length === 1) {
+        const p = local(e.touches[0]);
+        const dx = p.x - sx, dy = p.y - sy;
+        if (!movedFar && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) movedFar = true;
+        setPan({ x: spx + dx, y: spy + dy });
+      } else if (mode === "pinch" && e.touches.length >= 2) {
+        const pa = local(e.touches[0]), pb = local(e.touches[1]);
+        const dist = Math.hypot(pa.x - pb.x, pa.y - pb.y) || 1;
+        const next = Math.max(0.05, Math.min(25, sZoom * (dist / sDist)));
+        const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2;
+        setZoom(next);
+        setPan({ x: mx - cx * next, y: my - cy * next });
+      }
+    }
+    function onEnd(e: TouchEvent) {
+      if (e.touches.length === 1) { startPan(e.touches[0]); return; }
+      if (e.touches.length === 0) {
+        mode = "none";
+        if (movedFar) {
+          const handler = (ev: MouseEvent) => {
+            ev.stopPropagation();
+            ev.preventDefault();
+            window.removeEventListener("click", handler, true);
+          };
+          window.addEventListener("click", handler, true);
+          setTimeout(() => window.removeEventListener("click", handler, true), 400);
+        }
+      }
+    }
+    viewport.addEventListener("touchstart", onStart, { passive: true });
+    viewport.addEventListener("touchmove", onMove, { passive: false });
+    viewport.addEventListener("touchend", onEnd);
+    viewport.addEventListener("touchcancel", onEnd);
+    return () => {
+      viewport.removeEventListener("touchstart", onStart);
+      viewport.removeEventListener("touchmove", onMove);
+      viewport.removeEventListener("touchend", onEnd);
+      viewport.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
 
   // Fixed timeline range — Jan 1, 2026 (institution founding) running
   // forward to a rolling future horizon. Verdicts plot at their actual
@@ -1269,25 +1351,32 @@ function SignalView({
     });
   }
 
-  // Reset view — fit the canon span to the viewport, axis centered.
-  function resetView() {
-    const view = viewportRef.current;
-    if (!view) {
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
+  // Opening view. Wide screens fit the whole span. Phones are too narrow
+  // for that to be readable, so they open at a legible scale on the
+  // busiest stretch of verdicts (the latest one when stretches tie).
+  function fitView(width: number) {
+    const centerY = (z: number) =>
+      VIEWPORT_HEIGHT / 2 - (CANON_BAND_BOTTOM + AXIS_BAND / 2) * z;
+    if (narrow) {
+      const z = 0.6;
+      const span = (width - 40) / z;
+      const xs = placed.map((p) => p.xPx);
+      let best = { count: 0, mid: xs.length ? xs[xs.length - 1] : innerWidth / 2 };
+      for (let i = 0, j = 0; i < xs.length; i++) {
+        while (xs[i] - xs[j] > span) j++;
+        const count = i - j + 1;
+        if (count >= best.count) best = { count, mid: (xs[i] + xs[j]) / 2 };
+      }
+      setZoom(z);
+      setPan({ x: width / 2 - best.mid * z, y: centerY(z) });
       return;
     }
-    const fitZoom = Math.max(
-      0.2,
-      Math.min(1.2, (view.clientWidth - 80) / innerWidth),
-    );
-    setZoom(fitZoom);
-    setPan({
-      x: view.clientWidth / 2 - (innerWidth * fitZoom) / 2,
-      y:
-        VIEWPORT_HEIGHT / 2 -
-        (CANON_BAND_BOTTOM + AXIS_BAND / 2) * fitZoom,
-    });
+    const z = Math.max(0.2, Math.min(1.2, (width - 80) / innerWidth));
+    setZoom(z);
+    setPan({ x: width / 2 - (innerWidth * z) / 2, y: centerY(z) });
+  }
+  function resetView() {
+    fitView(viewportRef.current?.clientWidth ?? viewportWidth);
   }
 
   // Pixel-based stacking so spacing tracks zoom level: events that are
@@ -1338,7 +1427,8 @@ function SignalView({
   // is never entered by thumbnails. Inner canvas height grows to fit
   // however tall the stacks need to be — viewport scrolls vertically
   // when content exceeds it (drag-pan works in both axes).
-  const VIEWPORT_HEIGHT = 600;
+  const narrow = viewportWidth < 640;
+  const VIEWPORT_HEIGHT = narrow ? 440 : 600;
   const AXIS_BAND = 70; // px reserved for date labels + tick marks
   const THUMB = 38;
   const REJECT_THUMB = 30;
@@ -1369,17 +1459,7 @@ function SignalView({
   // little margin, so the user opens to a useful overview.
   useEffect(() => {
     if (viewportWidth < 100) return;
-    const initialZoom = Math.max(
-      0.2,
-      Math.min(1.2, (viewportWidth - 80) / innerWidth),
-    );
-    setZoom(initialZoom);
-    setPan({
-      x: viewportWidth / 2 - (innerWidth * initialZoom) / 2,
-      y:
-        VIEWPORT_HEIGHT / 2 -
-        (CANON_BAND_BOTTOM + AXIS_BAND / 2) * initialZoom,
-    });
+    fitView(viewportWidth);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey, viewportWidth]);
 
@@ -1402,7 +1482,7 @@ function SignalView({
           </p>
           <p className="text-[12px] text-ink/55 max-w-md leading-relaxed">
             Every council verdict, plotted by date. Canonized rise above
-            the line; rejected fall below. Pan and zoom to read clusters.
+            the line; rejected fall below.
           </p>
         </div>
         <div className="flex items-center gap-5 text-[10px] font-sans uppercase tracking-[0.22em] text-ink/65">
@@ -1417,14 +1497,14 @@ function SignalView({
         </div>
       </div>
 
-      <div className="relative bg-bone border border-ink/15">
+      <div className="relative isolate bg-bone border border-ink/15">
         {/* Canvas controls — top-right, floating over viewport */}
-        <div className="absolute top-3 right-3 z-30 flex items-stretch border border-ink/20 bg-bone/95 backdrop-blur-sm">
+        <div className="absolute top-3 right-3 z-10 flex items-stretch border border-ink/20 bg-bone">
           <button
             type="button"
             onClick={() => changeZoom(Math.max(0.05, zoom / 1.5))}
             disabled={zoom <= 0.05}
-            className="px-3 py-1.5 text-[14px] font-sans text-ink/65 hover:text-ink disabled:opacity-30 disabled:hover:text-ink/65 transition-colors"
+            className="px-3.5 py-2 text-[16px] font-sans text-ink/65 hover:text-ink disabled:opacity-30 disabled:hover:text-ink/65 transition-colors"
             aria-label="Zoom out"
           >
             −
@@ -1436,7 +1516,7 @@ function SignalView({
             type="button"
             onClick={() => changeZoom(Math.min(25, zoom * 1.5))}
             disabled={zoom >= 25}
-            className="px-3 py-1.5 text-[14px] font-sans text-ink/65 hover:text-ink disabled:opacity-30 disabled:hover:text-ink/65 transition-colors"
+            className="px-3.5 py-2 text-[16px] font-sans text-ink/65 hover:text-ink disabled:opacity-30 disabled:hover:text-ink/65 transition-colors"
             aria-label="Zoom in"
           >
             +
@@ -1444,7 +1524,7 @@ function SignalView({
           <button
             type="button"
             onClick={resetView}
-            className="px-3 py-1.5 text-[10px] font-sans uppercase tracking-[0.22em] text-ink/65 hover:text-ink border-l border-ink/20 transition-colors"
+            className="px-3.5 py-2 text-[10px] font-sans uppercase tracking-[0.22em] text-ink/65 hover:text-ink border-l border-ink/20 transition-colors"
             aria-label="Reset view"
           >
             Reset
@@ -1558,7 +1638,8 @@ function SignalView({
       </div>
 
       <p className="text-[10px] font-sans uppercase tracking-[0.22em] text-ink/45 mt-3">
-        Drag or two-finger scroll to pan · Pinch or ⌘-scroll to zoom · Click a thumbnail to read the work
+        <span className="hidden md:inline">Drag or two-finger scroll to pan · Pinch or ⌘-scroll to zoom · Click a thumbnail to read the work</span>
+        <span className="md:hidden">Drag to move · Pinch to zoom · Tap a work to open it</span>
       </p>
     </div>
   );
