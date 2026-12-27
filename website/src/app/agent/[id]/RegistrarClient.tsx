@@ -117,7 +117,7 @@ export default function RegistrarClient({
         </Block>
 
         <Block
-          label="Recent Registrations"
+          label="Recent Confirmed Registrations"
           right={
             <Link href={totalRegistrationsLink} className="inline-flex items-center gap-2 text-[10px] font-sans uppercase tracking-[0.22em] text-ink/55 hover:text-ink transition-colors">
               <span>View all registrations</span>
@@ -126,7 +126,7 @@ export default function RegistrarClient({
           }
         >
           {recent.length === 0 ? (
-            <div className="py-8 text-[13px] text-ink/55 italic">No registrations submitted yet.</div>
+            <div className="py-8 text-[13px] text-ink/55 italic">No registrations confirmed yet. Pending and declined applications are counted above but not named.</div>
           ) : (
             <div>
               <div className="hidden md:grid grid-cols-[140px_minmax(180px,1fr)_minmax(220px,1.4fr)_140px_140px_24px] gap-x-6 py-3 border-b border-ink/15 text-[10px] font-sans uppercase tracking-[0.18em] text-ink/55">

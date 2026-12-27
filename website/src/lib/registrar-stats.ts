@@ -154,6 +154,11 @@ export async function getRegistrarStats(
   };
 }
 
+/**
+ * Recent confirmed registrations only. Pending and declined applicants are
+ * people who asked and haven't been (or weren't) admitted; their names stay
+ * off public pages. The Registrar's figures still count them.
+ */
 export async function getRecentRegistrations(
   limit = 5
 ): Promise<RecentRegistration[]> {
@@ -161,6 +166,7 @@ export async function getRecentRegistrations(
   const r = await db.execute({
     sql: `SELECT id, steward_name, steward_entity, status, submission_date, reviewed_at
             FROM pending_registrations
+           WHERE UPPER(status) IN ('ACTIVATED', 'APPROVED', 'CONFIRMED')
            ORDER BY submission_date DESC
            LIMIT ?`,
     args: [limit],
