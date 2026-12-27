@@ -19,12 +19,18 @@ import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
 import puppeteer, { Browser } from "puppeteer";
-import sharp from "../../website/node_modules/sharp";
+import { createRequire } from "module";
 import { settleMsForWork } from "../../website/src/lib/render-timing";
 import captureHints from "../../website/src/data/capture-hints.json";
 import { assertCapturable } from "../src/capture-guard";
 
 dotenv.config({ path: path.join(__dirname, "..", "..", "website", ".env") });
+
+// sharp lives in website/node_modules; loaded at run time so the system
+// typecheck (which installs only system/ packages) doesn't need it.
+type SharpStats = { channels: { stdev: number }[] };
+type SharpFn = (b: Buffer) => { resize(w: number, h: number): { greyscale(): { stats(): Promise<SharpStats> } } };
+const sharp = createRequire(__filename)(path.join(__dirname, "..", "..", "website", "node_modules", "sharp")) as SharpFn;
 
 interface CaptureHint { clicks?: number; waitMs?: number; note?: string }
 const HINTS = captureHints as Record<string, CaptureHint>;
