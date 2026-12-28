@@ -112,17 +112,14 @@ export default async function StandardPage({
             : null,
         }}
       />
-      {/* CitationBlock is drawn for dark surfaces only, so it keeps an ink
-          band (as on /charter). */}
-      <div className="bg-ink text-mna-white">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-10 py-12 md:py-14">
-          <div className="max-w-[880px]">
-            <CitationBlock
-              citations={citations}
-              url={citable.url}
-              heading="Cite this document"
-            />
-          </div>
+      <div className="max-w-[1440px] mx-auto px-5 md:px-10 pb-16 md:pb-24">
+        <div className="max-w-[880px]">
+          <CitationBlock
+            tone="light"
+            citations={citations}
+            url={citable.url}
+            heading="Cite this document"
+          />
         </div>
       </div>
     </>

@@ -34,6 +34,9 @@ export interface CiteButtonProps {
   issuer?: string;
   /** Visual tone of the trigger. "dark" for dark sidebars. */
   tone?: "dark" | "light";
+  /** "link" (default): an underlined text trigger. "button": an outline
+   *  button that sits beside a solid primary action. */
+  variant?: "link" | "button";
   /** Optional className for the trigger. */
   className?: string;
 }
@@ -48,6 +51,7 @@ export default function CiteButton({
   issuer = "Museum of Nonhuman Art",
   tone = "dark",
   className,
+  variant = "link",
 }: CiteButtonProps) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -75,9 +79,13 @@ export default function CiteButton({
   }, [open]);
 
   const triggerClasses =
-    tone === "dark"
-      ? "hover:text-mna-white text-mna-white/55"
-      : "hover:text-ink text-ink/55";
+    variant === "button"
+      ? tone === "dark"
+        ? "text-[17px] font-semibold px-6 py-4 border border-mna-white/40 text-mna-white hover:bg-mna-white/[0.08]"
+        : "text-[17px] font-semibold px-6 py-4 border border-ink/40 text-ink hover:bg-ink/[0.06]"
+      : `text-[15px] font-medium underline underline-offset-4 decoration-current/30 py-1 ${
+          tone === "dark" ? "hover:text-mna-white text-mna-white/55" : "hover:text-ink text-ink/55"
+        }`;
 
   return (
     <div ref={wrapperRef} className="relative inline-block">
@@ -86,7 +94,7 @@ export default function CiteButton({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`text-[15px] font-medium underline underline-offset-4 decoration-current/30 transition-colors inline-flex items-center gap-1.5 py-1 ${triggerClasses} ${className ?? ""}`}
+        className={`transition-colors inline-flex items-center gap-1.5 ${triggerClasses} ${className ?? ""}`}
       >
         Cite
       </button>

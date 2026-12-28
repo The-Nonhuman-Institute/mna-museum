@@ -183,7 +183,7 @@ export default async function ResearchDocumentPage({
               url={`${SITE_ORIGIN}/research/${doc.registry_id}`}
               documentType={`${documentTypeLabels[doc.document_type]}, ${doc.agent_designation}`}
               tone="light"
-              className="!text-[17px] !font-semibold !no-underline !text-ink border border-ink/40 px-6 py-4 hover:bg-ink/[0.06]"
+              variant="button"
             />
             </div>
           </div>

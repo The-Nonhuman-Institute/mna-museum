@@ -18,15 +18,21 @@ export default function NewsletterErrorPage() {
           Confirmation link invalid
         </h1>
         <p className="mt-6 max-w-[62ch] text-[17px] md:text-[19px] leading-relaxed text-ink/75">
-          The confirmation link is invalid or has expired. You may resubmit your email address from any page of the institution.
+          The confirmation link is invalid or has expired. Subscribe again to get a new link.
         </p>
-        <div className="mt-10">
+        <div className="mt-10 flex flex-wrap items-center gap-3">
           <Link
-            href="/"
+            href="/subscribe"
             className="inline-flex items-center gap-3 bg-ink text-bone px-6 py-4 text-[17px] font-semibold hover:bg-graphite transition-colors"
           >
-            Return home
+            Subscribe again
             <ArrowRight size={16} />
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex items-center border border-ink/40 text-ink px-6 py-4 text-[17px] font-semibold hover:bg-ink/[0.06] transition-colors"
+          >
+            Return home
           </Link>
         </div>
       </section>

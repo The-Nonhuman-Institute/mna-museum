@@ -137,7 +137,7 @@ export default function PressDocumentPage({
               url={`${SITE_ORIGIN}/press/${doc.id}`}
               documentType={`${pressTypeLabels[doc.document_type]}, ${doc.conducted_by}`}
               tone="light"
-              className="!text-[17px] !font-semibold !no-underline !text-ink border border-ink/40 px-6 py-4 hover:bg-ink/[0.06]"
+              variant="button"
             />
           </div>
         </div>
